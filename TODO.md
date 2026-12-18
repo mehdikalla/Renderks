@@ -29,9 +29,9 @@ Suivi d'avancement des jalons du pipeline hybride **3D deterministe -> Rendu art
 - [x] Tests `test_renderer_passes.py`, `test_renpy_exporter.py` et `test_e2e_mock_pipeline.py`.
 
 ## Jalon 4 - Pipeline IA artistique et workflows de production (`src/ai/backends`, `src/ai/postprocess`, `src/strategies`)
-- [ ] Backend `diffusers_sdxl` (Multi-ControlNet Depth/Normal/OpenPose, IP-Adapter Style + Identity, LoRA) et `regional_prompt` pilote par la passe `segmentation`.
-- [ ] Detourage hybride `trimap_cutout` guide par la passe `alpha` 3D.
-- [ ] Strategies completes : `project_init`, `entity_concept` (panel de variations puis validation), `pose_scene`, `render_export`, `batch_rerender`.
+- [x] Backend `diffusers_sdxl` (Multi-ControlNet Depth/Normal/OpenPose, IP-Adapter Style + Identity, LoRA) et `regional_prompt` pilote par la passe `segmentation`.
+- [x] Detourage hybride `trimap_cutout` guide par la passe `alpha` 3D.
+- [x] Strategies completes : `project_init`, `entity_concept` (panel de variations puis validation), `pose_scene`, `render_export`, `batch_rerender`.
 - [ ] Validation bout-en-bout sur instance GPU Vast.ai.
 
 ## Jalon 5 - Interface 3D Viser et compilateur d'intention par API externe (`src/ui`, `src/ai/intent`)

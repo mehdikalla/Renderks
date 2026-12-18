@@ -10,7 +10,14 @@ import numpy as np
 from numpy.typing import NDArray
 from PIL import Image
 
-from src.schemas.contracts import RenderRequest, RenderResultMeta
+from src.ai.conditioning.regional_prompt import build_regional_conditioning_plan
+from src.ai.postprocess.trimap_cutout import refine_alpha_from_3d_mask
+from src.schemas.contracts import (
+    ConceptCandidate,
+    ConceptRequest,
+    RenderRequest,
+    RenderResultMeta,
+)
 from src.utils.io_utils import ensure_dir
 
 Float32Array = NDArray[np.float32]
@@ -19,15 +26,17 @@ Float32Array = NDArray[np.float32]
 def _load_rgb(path_str: str | None, width: int, height: int) -> Float32Array:
     if not path_str:
         return np.zeros((height, width, 3), dtype=np.float32)
-    img = Image.open(path_str).convert("RGB").resize((width, height), Image.Resampling.NEAREST)
-    return np.asarray(img, dtype=np.float32) / 255.0
+    with Image.open(path_str) as raw:
+        img = raw.convert("RGB").resize((width, height), Image.Resampling.NEAREST)
+        return np.asarray(img, dtype=np.float32) / 255.0
 
 
 def _load_gray(path_str: str | None, width: int, height: int) -> Float32Array:
     if not path_str:
         return np.zeros((height, width), dtype=np.float32)
-    img = Image.open(path_str).convert("L").resize((width, height), Image.Resampling.NEAREST)
-    return np.asarray(img, dtype=np.float32) / 255.0
+    with Image.open(path_str) as raw:
+        img = raw.convert("L").resize((width, height), Image.Resampling.NEAREST)
+        return np.asarray(img, dtype=np.float32) / 255.0
 
 
 class MockArtisticBackend:
@@ -50,18 +59,34 @@ class MockArtisticBackend:
         if float(alpha_f.max()) < 1e-4 and "segmentation" in passes:
             alpha_f = (seg_rgb.sum(axis=-1) > 1e-3).astype(np.float32)
 
-        # Direction d'eclairage deterministe derivee de la graine
+        # Planification regionale si segmentation + prompts regionaux fournis
+        if "segmentation" in passes and request.regional_prompts and request.segmentation_palette:
+            seg_u8 = (seg_rgb * 255.0).astype(np.uint8)
+            build_regional_conditioning_plan(
+                segmentation_rgb=seg_u8,
+                palette=request.segmentation_palette,
+                regional_prompts=request.regional_prompts,
+                base_prompt=request.positive_prompt,
+            )
+
         rng = np.random.default_rng(request.seed)
         light_dir = np.array(
             [float(rng.uniform(-0.4, 0.4)), float(rng.uniform(0.3, 0.7)), 0.75],
             dtype=np.float32,
         )
         light_dir /= float(np.linalg.norm(light_dir))
+        tint = np.array(
+            [
+                float(rng.uniform(0.90, 1.10)),
+                float(rng.uniform(0.90, 1.10)),
+                float(rng.uniform(0.90, 1.10)),
+            ],
+            dtype=np.float32,
+        )
 
         normals = normal_rgb * 2.0 - 1.0
         n_dot_l = np.clip(np.sum(normals * light_dir[None, None, :], axis=-1), 0.0, 1.0)
 
-        # Quantification toon a 3 bandes
         cel_shade = np.where(
             n_dot_l > 0.65,
             1.05,
@@ -73,9 +98,8 @@ class MockArtisticBackend:
             if float(seg_rgb.max()) > 0.0
             else np.full((height, width, 3), 0.75, dtype=np.float32)
         )
-        shaded_rgb = np.clip(base_color * cel_shade[:, :, None], 0.0, 1.0)
+        shaded_rgb = np.clip(base_color * tint[None, None, :] * cel_shade[:, :, None], 0.0, 1.0)
 
-        # Encrage deterministe depuis la passe crease ou gradient de silhouette
         if "crease" in passes:
             ink = _load_gray(passes.get("crease"), width, height)
         else:
@@ -85,15 +109,20 @@ class MockArtisticBackend:
 
         ink_mask = np.clip(1.0 - ink * 0.75, 0.15, 1.0)[:, :, None]
         final_rgb = np.clip(shaded_rgb * ink_mask, 0.0, 1.0)
-
-        fg = alpha_f > 0.1
-        final_rgb = np.where(fg[:, :, None], final_rgb, 0.0)
-        alpha_u8 = (np.clip(alpha_f, 0.0, 1.0) * 255.0).astype(np.uint8)
         rgb_u8 = (final_rgb * 255.0).astype(np.uint8)
-        rgba = np.dstack([rgb_u8, alpha_u8])
+        rgb_img = Image.fromarray(rgb_u8, mode="RGB")
+
+        alpha_3d_u8 = (np.clip(alpha_f, 0.0, 1.0) * 255.0).astype(np.uint8)
+        rgba_img = refine_alpha_from_3d_mask(
+            rgb_img,
+            alpha_3d_u8=alpha_3d_u8,
+            mode=request.cutout_mode,
+            erode_px=request.trimap_erode_px,
+            dilate_px=request.trimap_dilate_px,
+        )
 
         ensure_dir(output_path.parent)
-        Image.fromarray(rgba, mode="RGBA").save(output_path)
+        rgba_img.save(output_path)
 
         return RenderResultMeta(
             scene_id=request.scene_id,
@@ -103,3 +132,48 @@ class MockArtisticBackend:
             duration_sec=round(time.perf_counter() - t0, 4),
             vram_peak_mb=None,
         )
+
+    def generate_variations(
+        self,
+        request: ConceptRequest,
+        output_dir: Path,
+    ) -> list[ConceptCandidate]:
+        """Genere un panel de variations deterministes pour la validation d'entite."""
+        ensure_dir(output_dir)
+        candidates: list[ConceptCandidate] = []
+
+        for idx in range(1, request.num_variations + 1):
+            var_id = f"var_{idx:02d}"
+            seed = request.base_seed + idx - 1
+            out_path = output_dir / f"{var_id}.png"
+            render_req = RenderRequest(
+                scene_id=f"{request.entity_id}_{var_id}",
+                positive_prompt=request.positive_prompt,
+                negative_prompt=request.negative_prompt,
+                steps=request.steps,
+                guidance_scale=request.guidance_scale,
+                seed=seed,
+                width=request.width,
+                height=request.height,
+                controlnet_weights=request.controlnet_weights,
+                style_ref_paths=request.style_ref_paths,
+                identity_ref_paths=request.input_ref_paths,
+                ip_adapter_style_weight=request.ip_adapter_style_weight,
+                pass_paths=request.pass_paths,
+                lora_path=request.lora_path,
+                lora_weight=request.lora_weight,
+                cutout_mode=request.cutout_mode,
+                trimap_erode_px=request.trimap_erode_px,
+                trimap_dilate_px=request.trimap_dilate_px,
+            )
+            self.render_scene(render_req, out_path)
+            candidates.append(
+                ConceptCandidate(
+                    variation_id=var_id,
+                    image_path=str(out_path),
+                    seed=seed,
+                    backend_name=self.name,
+                )
+            )
+
+        return candidates

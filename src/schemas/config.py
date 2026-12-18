@@ -62,6 +62,11 @@ class AppConfig(BaseModel):
     # --- 5. Pipeline IA artistique (Local / Vast.ai) ---
     ai_backend: AIBackendType = "diffusers_sdxl"
     base_model_id: str = "stabilityai/stable-diffusion-xl-base-1.0"
+    controlnet_depth_id: str = "diffusers/controlnet-depth-sdxl-1.0"
+    controlnet_openpose_id: str = "thibaud/controlnet-openpose-sdxl-1.0"
+    controlnet_normal_id: str = "xinsir/controlnet-union-sdxl-1.0"
+    ip_adapter_repo: str = "h94/IP-Adapter"
+    ip_adapter_weight: str = "ip-adapter-plus_sdxl_vit-h.safetensors"
     dtype: DTypeType = "float16"
     cpu_offload: bool = True
     num_inference_steps: int = Field(default=28, ge=1)

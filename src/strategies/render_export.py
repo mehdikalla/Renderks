@@ -7,7 +7,8 @@ from pathlib import Path
 
 import numpy as np
 
-from src.ai.backends import AI_BACKENDS
+from src.ai.backends import AI_BACKENDS, BaseArtisticPipeline, DiffusersSDXLBackend
+from src.ai.conditioning import build_regional_prompts_map, compose_render_request
 from src.core3d import (
     IK_SOLVERS,
     IKConfig,
@@ -28,7 +29,6 @@ from src.schemas import (
     ExportManifest,
     IKSolverType,
     KinematicGraphSchema,
-    RenderRequest,
     RenderResultMeta,
     SceneStateSchema,
 )
@@ -130,6 +130,12 @@ def pose_scene_graphs(
     return graphs, entities_by_inst, camera, meshes
 
 
+def _make_ai_backend(config: AppConfig) -> BaseArtisticPipeline:
+    if config.ai_backend == "diffusers_sdxl":
+        return DiffusersSDXLBackend(config=config)
+    return AI_BACKENDS[config.ai_backend]()
+
+
 def run_render_scene(
     config: AppConfig,
     project_id: str,
@@ -137,10 +143,7 @@ def run_render_scene(
 ) -> tuple[RenderResultMeta, ExportManifest]:
     """Execute le pipeline complet pour une scene : 3D -> Passes -> IA -> Export Ren'Py."""
     if config.ai_backend not in AI_BACKENDS:
-        raise NotImplementedError(
-            f"Le backend IA '{config.ai_backend}' sera implemente au Jalon 4. "
-            "Utilisez --fast_dev_run ou --ai_backend mock."
-        )
+        raise ValueError(f"Backend IA inconnu : '{config.ai_backend}'.")
 
     manager = ProjectManager(config.projects_dir)
     project = manager.load_project(project_id)
@@ -189,45 +192,23 @@ def run_render_scene(
             f"Passes 3D enregistrees dans '{run_paths.passes_dir}' ({len(pass_paths)} passes)."
         )
 
-        prompt_parts = [project.global_style.positive_prompt]
-        for ent in entities_by_inst.values():
-            if ent.concept.prompt:
-                prompt_parts.append(ent.concept.prompt)
-        if scene.render_overrides.scene_prompt_delta:
-            prompt_parts.append(scene.render_overrides.scene_prompt_delta)
-
-        identity_refs: list[str] = []
-        for ent in entities_by_inst.values():
-            if ent.canonical_refs.primary_image:
-                ent_dir = registry.get_entity_dir(ent.entity_id)
-                candidate = ent_dir / ent.canonical_refs.primary_image
-                if candidate.is_file():
-                    identity_refs.append(str(candidate))
-
-        style_refs = [
-            str(project_dir / rel)
-            for rel in project.global_style.style_ref_images
-            if (project_dir / rel).is_file()
-        ]
-
-        render_req = RenderRequest(
-            scene_id=scene.scene_id,
-            positive_prompt=", ".join(p for p in prompt_parts if p),
-            negative_prompt=project.global_style.negative_prompt,
-            steps=config.num_inference_steps,
-            guidance_scale=config.guidance_scale,
-            seed=scene.render_seed,
+        regional_prompts = build_regional_prompts_map(meshes, entities_by_inst)
+        render_req = compose_render_request(
+            config=config,
+            project=project,
+            project_dir=project_dir,
+            scene=scene,
+            entities_by_inst=entities_by_inst,
+            registry=registry,
+            pass_paths=pass_paths,
+            segmentation_palette=bundle.meta.segmentation_palette,
+            regional_prompts=regional_prompts,
             width=camera.resolution[0],
             height=camera.resolution[1],
-            controlnet_weights=scene.render_overrides.controlnet_weights,
-            style_ref_paths=style_refs,
-            identity_ref_paths=identity_refs,
-            ip_adapter_style_weight=project.global_style.ip_adapter_style_weight,
-            pass_paths={k: str(v) for k, v in pass_paths.items()},
         )
 
         raw_rgba_path = run_paths.outputs_dir / f"{scene.scene_id}_rgba.png"
-        ai_pipeline = AI_BACKENDS[config.ai_backend]()
+        ai_pipeline = _make_ai_backend(config)
         render_result = ai_pipeline.render_scene(render_req, output_path=raw_rgba_path)
 
         cam_dist = float(np.linalg.norm(np.array(camera.position) - np.array(camera.look_at)))

@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from src.schemas.config import PassType
+from src.schemas.config import CutoutModeType, PassType
 from src.schemas.kinematics import QuatXYZW, Vec3
 from src.schemas.scene import FramingPreset
 
@@ -110,6 +110,50 @@ class RenderRequest(BaseModel):
     ip_adapter_style_weight: float = Field(default=0.65, ge=0.0, le=2.0)
     ip_adapter_identity_weight: float = Field(default=0.75, ge=0.0, le=2.0)
     pass_paths: dict[PassType, str] = Field(default_factory=dict)
+    lora_path: str | None = None
+    lora_weight: float = Field(default=0.75, ge=0.0, le=2.0)
+    cutout_mode: CutoutModeType = "trimap_matting"
+    trimap_erode_px: int = Field(default=4, ge=0)
+    trimap_dilate_px: int = Field(default=12, ge=0)
+    regional_prompts: dict[str, str] = Field(default_factory=dict)
+    segmentation_palette: dict[str, tuple[int, int, int]] = Field(default_factory=dict)
+
+
+class ConceptRequest(BaseModel):
+    """Requete de generation du panel de variations de style pour une entite."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    entity_id: str
+    positive_prompt: str
+    negative_prompt: str
+    num_variations: int = Field(default=4, ge=1, le=12)
+    base_seed: int = Field(default=42, ge=0)
+    steps: int = Field(default=28, ge=1)
+    guidance_scale: float = Field(default=6.5, ge=0.0)
+    width: int = Field(default=1024, ge=64)
+    height: int = Field(default=1024, ge=64)
+    style_ref_paths: list[str] = Field(default_factory=list)
+    input_ref_paths: list[str] = Field(default_factory=list)
+    ip_adapter_style_weight: float = Field(default=0.65, ge=0.0, le=2.0)
+    lora_path: str | None = None
+    lora_weight: float = Field(default=0.75, ge=0.0, le=2.0)
+    pass_paths: dict[PassType, str] = Field(default_factory=dict)
+    controlnet_weights: dict[str, float] = Field(default_factory=dict)
+    cutout_mode: CutoutModeType = "trimap_matting"
+    trimap_erode_px: int = Field(default=4, ge=0)
+    trimap_dilate_px: int = Field(default=12, ge=0)
+
+
+class ConceptCandidate(BaseModel):
+    """Candidate 2D generee dans le panel de concept d'une entite."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    variation_id: str
+    image_path: str
+    seed: int
+    backend_name: str
 
 
 class RenderResultMeta(BaseModel):

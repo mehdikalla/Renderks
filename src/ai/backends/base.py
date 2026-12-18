@@ -5,7 +5,12 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Protocol
 
-from src.schemas.contracts import RenderRequest, RenderResultMeta
+from src.schemas.contracts import (
+    ConceptCandidate,
+    ConceptRequest,
+    RenderRequest,
+    RenderResultMeta,
+)
 
 
 class BaseArtisticPipeline(Protocol):
@@ -18,3 +23,9 @@ class BaseArtisticPipeline(Protocol):
         request: RenderRequest,
         output_path: Path,
     ) -> RenderResultMeta: ...
+
+    def generate_variations(
+        self,
+        request: ConceptRequest,
+        output_dir: Path,
+    ) -> list[ConceptCandidate]: ...

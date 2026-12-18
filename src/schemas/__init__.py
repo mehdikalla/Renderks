@@ -17,6 +17,8 @@ from src.schemas.config import (
     load_app_config,
 )
 from src.schemas.contracts import (
+    ConceptCandidate,
+    ConceptRequest,
     ExportedAssetEntry,
     ExportManifest,
     HeuristicIssue,
@@ -81,6 +83,8 @@ __all__ = [
     "CameraSpec",
     "CanonicalRefsSpec",
     "CollisionHeuristicConfig",
+    "ConceptCandidate",
+    "ConceptRequest",
     "CutoutModeType",
     "DTypeType",
     "DeviceType",

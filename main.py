@@ -11,12 +11,6 @@ from src.strategies import STRATEGIES
 from src.utils.logging_utils import log_error, log_info
 from src.utils.seed import set_seed
 
-_UNIMPLEMENTED_MILESTONES: dict[str, str] = {
-    "concept": "Jalon 4 (pipeline IA de variations et validation d'entite)",
-    "pose": "Jalon 2/5 (solveur IK, heuristiques et manipulation de scene)",
-    "batch": "Jalon 4 (re-rendu batch des scenes obsoletes)",
-}
-
 
 def build_parser() -> argparse.ArgumentParser:
     """Construit l'analyseur d'arguments en ligne de commande."""
@@ -38,6 +32,57 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--project", type=str, default=None, help="Identifiant (slug) du projet")
     parser.add_argument("--scene", type=str, default=None, help="Identifiant (slug) de la scene")
+    parser.add_argument("--entity", type=str, default=None, help="Identifiant (slug) de l'entite")
+    parser.add_argument(
+        "--category",
+        type=str,
+        default="character",
+        choices=["character", "prop", "decor"],
+        help="Categorie de l'entite (--mode concept)",
+    )
+    parser.add_argument(
+        "--num_variations",
+        type=int,
+        default=4,
+        help="Nombre de variations de concept a generer (--mode concept)",
+    )
+    parser.add_argument(
+        "--validate_variation",
+        type=str,
+        default=None,
+        help="Identifiant de variation a valider (ex: var_02) pour --mode concept",
+    )
+    parser.add_argument(
+        "--framing",
+        type=str,
+        default="bust",
+        choices=["custom", "closeup", "bust", "waist", "full_body", "three_quarter"],
+        help="Preset de cadrage Ren'Py (--mode pose)",
+    )
+    parser.add_argument(
+        "--image_tag",
+        type=str,
+        default=None,
+        help="Etiquette d'image Ren'Py (--mode pose)",
+    )
+    parser.add_argument(
+        "--attach_prop",
+        type=str,
+        default=None,
+        help="Identifiant d'accessoire a attacher sur hand_r_grip (--mode pose)",
+    )
+    parser.add_argument(
+        "--force_all",
+        action="store_true",
+        default=False,
+        help="Force le re-rendu de toutes les scenes en --mode batch",
+    )
+    parser.add_argument(
+        "--dry_run",
+        action="store_true",
+        default=False,
+        help="Liste les scenes a re-rendre sans executer le rendu (--mode batch)",
+    )
     parser.add_argument(
         "--name",
         type=str,
@@ -176,6 +221,56 @@ def main(argv: list[str] | None = None) -> int:
         STRATEGIES["status"](config=config, project_id=project_id)
         return 0
 
+    if args.mode == "concept":
+        if not project_id or not args.entity:
+            log_error("Les arguments --project et --entity sont requis pour le mode 'concept'.")
+            return 1
+        try:
+            if args.validate_variation:
+                STRATEGIES["concept_validate"](
+                    config=config,
+                    project_id=project_id,
+                    entity_id=args.entity,
+                    variation_id=args.validate_variation,
+                )
+            else:
+                STRATEGIES["concept_generate"](
+                    config=config,
+                    project_id=project_id,
+                    entity_id=args.entity,
+                    display_name=args.name,
+                    category=args.category,
+                    template_id=args.template,
+                    prompt=args.prompt or "",
+                    num_variations=args.num_variations,
+                )
+        except (FileExistsError, FileNotFoundError, ValueError) as exc:
+            log_error(str(exc))
+            return 1
+        return 0
+
+    if args.mode == "pose":
+        if not project_id or not args.scene or not args.entity:
+            log_error(
+                "Les arguments --project, --scene et --entity sont requis pour le mode 'pose'."
+            )
+            return 1
+        try:
+            STRATEGIES["pose"](
+                config=config,
+                project_id=project_id,
+                scene_id=args.scene,
+                entity_id=args.entity,
+                image_tag=args.image_tag,
+                framing=args.framing,
+                attach_prop_id=args.attach_prop,
+                prompt_delta=args.prompt or "",
+            )
+        except (FileNotFoundError, ValueError) as exc:
+            log_error(str(exc))
+            return 1
+        return 0
+
     if args.mode == "render":
         if not project_id or not args.scene:
             log_error("Les arguments --project et --scene sont requis pour le mode 'render'.")
@@ -187,12 +282,27 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         return 0
 
+    if args.mode == "batch":
+        if not project_id:
+            log_error("L'argument --project est requis pour le mode 'batch'.")
+            return 1
+        try:
+            STRATEGIES["batch"](
+                config=config,
+                project_id=project_id,
+                force_all=args.force_all,
+                dry_run=args.dry_run,
+            )
+        except (FileNotFoundError, ValueError) as exc:
+            log_error(str(exc))
+            return 1
+        return 0
+
     if args.mode == "ui":
         STRATEGIES["ui"](config=config, template_id=args.template)
         return 0
 
-    milestone = _UNIMPLEMENTED_MILESTONES.get(args.mode, "un jalon ulterieur")
-    log_error(f"Le mode '{args.mode}' sera implemente dans {milestone}.")
+    log_error(f"Mode inconnu : '{args.mode}'.")
     return 2
 
 
