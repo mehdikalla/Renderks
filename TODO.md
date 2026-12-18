@@ -41,6 +41,6 @@ Suivi d'avancement des jalons du pipeline hybride **3D deterministe -> Rendu art
 
 ## Jalon 6 - Studio Frontend Web (FastAPI + React + Three.js)
 - [x] Etape 1 : Backend `IntentCompiler` (`src/ai/intent/`) et `SettingsStore` securise `.env` / `config.yaml` (`src/api/settings_store.py`).
-- [ ] Etape 2 : API REST FastAPI et flux WebSocket 3D (`src/api/`).
+- [x] Etape 2 : API REST FastAPI et flux WebSocket 3D (`src/api/`).
 - [ ] Etape 3 : Frontend React IDE (menu projet, arborescence personnages, chat, parametres API & styles).
 - [ ] Etape 4 : Viewport 3D Three.js interactif (`TransformControls`) et service unifie sur `main.py --mode ui`.

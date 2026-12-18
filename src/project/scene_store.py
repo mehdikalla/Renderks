@@ -88,3 +88,12 @@ class SceneStore:
             if style_changed or geometry_or_entity_changed:
                 dirty.append(scene)
         return dirty
+
+    def delete_scene(self, scene_id: str) -> None:
+        """Supprime le fichier JSON d'une scene existante."""
+        scene_path = self.get_scene_path(scene_id)
+        if not scene_path.is_file():
+            raise FileNotFoundError(
+                f"Scene '{scene_id}' introuvable dans le projet '{self.project_id}'."
+            )
+        scene_path.unlink()

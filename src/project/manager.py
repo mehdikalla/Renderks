@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shutil
 from pathlib import Path
 from typing import Any
 
@@ -107,3 +108,9 @@ class ProjectManager:
         new_style = project.global_style.model_copy(update=updates)
         updated_project = project.model_copy(update={"global_style": new_style})
         return self.save_project(updated_project)
+
+    def delete_project(self, project_id: str) -> None:
+        """Supprime definitivement le dossier d'un projet existant."""
+        if not self.project_exists(project_id):
+            raise FileNotFoundError(f"Projet '{project_id}' introuvable.")
+        shutil.rmtree(self.get_project_dir(project_id))
