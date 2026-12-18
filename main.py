@@ -14,7 +14,6 @@ from src.utils.seed import set_seed
 _UNIMPLEMENTED_MILESTONES: dict[str, str] = {
     "concept": "Jalon 4 (pipeline IA de variations et validation d'entite)",
     "pose": "Jalon 2/5 (solveur IK, heuristiques et manipulation de scene)",
-    "render": "Jalon 3/4 (rendu des passes 3D, pipeline IA et export Ren'Py)",
     "batch": "Jalon 4 (re-rendu batch des scenes obsoletes)",
 }
 
@@ -38,6 +37,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="Etape ou workflow a executer",
     )
     parser.add_argument("--project", type=str, default=None, help="Identifiant (slug) du projet")
+    parser.add_argument("--scene", type=str, default=None, help="Identifiant (slug) de la scene")
     parser.add_argument(
         "--name",
         type=str,
@@ -174,6 +174,17 @@ def main(argv: list[str] | None = None) -> int:
             log_error("L'argument --project (ou active_project) est requis pour le mode 'status'.")
             return 1
         STRATEGIES["status"](config=config, project_id=project_id)
+        return 0
+
+    if args.mode == "render":
+        if not project_id or not args.scene:
+            log_error("Les arguments --project et --scene sont requis pour le mode 'render'.")
+            return 1
+        try:
+            STRATEGIES["render"](config=config, project_id=project_id, scene_id=args.scene)
+        except (FileNotFoundError, NotImplementedError, ValueError) as exc:
+            log_error(str(exc))
+            return 1
         return 0
 
     if args.mode == "ui":

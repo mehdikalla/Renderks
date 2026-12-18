@@ -23,10 +23,10 @@ Suivi d'avancement des jalons du pipeline hybride **3D deterministe -> Rendu art
 - [x] Tests unitaires `test_core3d_dag.py`, `test_core3d_ik.py`, `test_heuristics.py`.
 
 ## Jalon 3 - Moteur de rendu des passes, backend mock et export Ren'Py (`src/renderer`, `src/exporter`)
-- [ ] Backend `moderngl` offscreen (EGL/OSMesa) + shaders GLSL (`depth`, `normal`, `segmentation` sans anti-aliasing, `alpha`, `crease`) + `openpose_pass`.
-- [ ] Backend `mock_backend` pour execution complete sans GPU en `--fast_dev_run` et CI.
-- [ ] Exporteur Ren'Py (`RenPyExporter`, `AnchorAligner`, templates Jinja2 `characters.rpy.j2` et `images.rpy.j2`) pour sprites complets alignes.
-- [ ] Tests `test_renderer_passes.py`, `test_renpy_exporter.py` et `test_e2e_mock_pipeline.py`.
+- [x] Backend `moderngl` offscreen (EGL/OSMesa) + shaders GLSL (`depth`, `normal`, `segmentation` sans anti-aliasing, `alpha`, `crease`) + `openpose_pass`.
+- [x] Backend `mock_backend` pour execution complete sans GPU en `--fast_dev_run` et CI.
+- [x] Exporteur Ren'Py (`RenPyExporter`, `AnchorAligner`, templates Jinja2 `characters.rpy.j2` et `images.rpy.j2`) pour sprites complets alignes.
+- [x] Tests `test_renderer_passes.py`, `test_renpy_exporter.py` et `test_e2e_mock_pipeline.py`.
 
 ## Jalon 4 - Pipeline IA artistique et workflows de production (`src/ai/backends`, `src/ai/postprocess`, `src/strategies`)
 - [ ] Backend `diffusers_sdxl` (Multi-ControlNet Depth/Normal/OpenPose, IP-Adapter Style + Identity, LoRA) et `regional_prompt` pilote par la passe `segmentation`.

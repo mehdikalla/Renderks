@@ -1,0 +1,14 @@
+# Fichier genere automatiquement par Renderks - Ne pas modifier manuellement.
+# Sprites et transforms ATL pour le projet : {{ project_name }}
+
+transform renderks_bottom_center:
+    xalign 0.5
+    yalign 1.0
+
+transform renderks_center:
+    xalign 0.5
+    yalign 0.5
+
+{% for asset in assets %}
+image {{ asset.image_tag }} = "{{ asset.sprite_rel_path }}"
+{% endfor %}

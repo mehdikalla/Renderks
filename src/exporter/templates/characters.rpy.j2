@@ -1,0 +1,6 @@
+# Fichier genere automatiquement par Renderks - Ne pas modifier manuellement.
+# Declarations des personnages pour le projet : {{ project_name }}
+
+{% for char in characters %}
+define {{ char.var_name }} = Character("{{ char.display_name }}", image="{{ char.var_name }}", who_color="{{ char.who_color }}")
+{% endfor %}
