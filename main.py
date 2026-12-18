@@ -126,6 +126,13 @@ def build_parser() -> argparse.ArgumentParser:
         ],
         help="Template de rig charge par defaut en mode --ui",
     )
+    parser.add_argument(
+        "--ui_engine",
+        type=str,
+        default="web",
+        choices=["web", "viser"],
+        help="Moteur d'interface en mode --ui : 'web' (FastAPI+React+Three.js) ou 'viser'",
+    )
 
     # Surcharges explicites de config.yaml (n'ecrasent que si fournies en CLI)
     parser.add_argument("--projects_dir", type=str, default=argparse.SUPPRESS)
@@ -307,7 +314,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.mode == "ui":
         ui_cfg = config.model_copy(update={"active_project": project_id})
-        STRATEGIES["ui"](config=ui_cfg, template_id=args.template)
+        STRATEGIES["ui"](config=ui_cfg, template_id=args.template, ui_engine=args.ui_engine)
         return 0
 
     log_error(f"Mode inconnu : '{args.mode}'.")

@@ -364,3 +364,44 @@ def test_api_serves_compiled_frontend_spa_if_present(tmp_path: Path) -> None:
 
     missing_api = client.get("/api/nonexistent_route")
     assert missing_api.status_code == 404
+
+
+def test_cli_ui_engine_option_and_web_strategy_wiring(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import uvicorn
+    from fastapi import FastAPI
+
+    from main import build_parser
+    from src.strategies.ui_sandbox import run_ui
+
+    parser = build_parser()
+    assert parser.parse_args(["--mode", "ui"]).ui_engine == "web"
+    assert parser.parse_args(["--mode", "ui", "--ui_engine", "viser"]).ui_engine == "viser"
+
+    captured: dict[str, Any] = {}
+
+    def _fake_run(app: Any, host: str, port: int, log_level: str = "info") -> None:
+        captured["app"] = app
+        captured["host"] = host
+        captured["port"] = port
+        captured["log_level"] = log_level
+
+    monkeypatch.delitem(sys.modules, "torch", raising=False)
+    monkeypatch.setattr(uvicorn, "run", _fake_run)
+
+    cfg = AppConfig(
+        projects_dir=str(tmp_path / "projects"),
+        runs_dir=str(tmp_path / "runs"),
+        fast_dev_run=True,
+        ai_backend="mock",
+        ui_host="127.0.0.1",
+        ui_port=8123,
+    )
+    run_ui(config=cfg, template_id="humanoid_anime", ui_engine="web")
+
+    assert isinstance(captured["app"], FastAPI)
+    assert captured["host"] == "127.0.0.1"
+    assert captured["port"] == 8123
+    assert "torch" not in sys.modules

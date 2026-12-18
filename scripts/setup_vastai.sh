@@ -23,9 +23,15 @@ pip install --no-deps -r requirements-ai.txt || pip install -r requirements-ai.t
 
 echo "[INFO] Verification rapide des imports critiques..."
 python3 - <<'PY'
-import pydantic, yaml, numpy, scipy, trimesh, moderngl, PIL, cv2, jinja2, httpx, viser
+import pydantic, yaml, numpy, scipy, trimesh, moderngl, PIL, cv2, jinja2, httpx, fastapi, uvicorn, viser
 print("[INFO] Imports coeur OK.")
 PY
+
+if command -v npm >/dev/null 2>&1 && [ -f "frontend/package.json" ]; then
+    echo "[INFO] Compilation du frontend Renderks Studio..."
+    npm --prefix frontend install
+    npm --prefix frontend run build
+fi
 
 if command -v pytest >/dev/null 2>&1 && [ -d "tests" ]; then
     echo "[INFO] Lancement de la suite de tests..."

@@ -1,6 +1,7 @@
-import { useMemo, useState } from "react";
-import { AlertTriangle, Camera, CheckCircle2, Eye, RotateCcw } from "lucide-react";
+import { useEffect, useState } from "react";
+import { AlertTriangle, Camera, CheckCircle2, Crosshair, Eye, Move3D, RotateCcw } from "lucide-react";
 import type { FramingPreset, ViewportStateDTO } from "../api/types";
+import { ThreeViewportCanvas } from "./ThreeViewportCanvas";
 
 interface Viewport3DPanelProps {
   viewport: ViewportStateDTO | null;
@@ -21,49 +22,26 @@ export function Viewport3DPanel({
   onSendAction,
   onPreviewPasses,
 }: Viewport3DPanelProps) {
-  const [viewAxis, setViewAxis] = useState<"front" | "side">("front");
+  const [selectedEffectorKey, setSelectedEffectorKey] = useState<string | null>(null);
+  const [showMeshes, setShowMeshes] = useState(true);
+  const [showWireframe, setShowWireframe] = useState(false);
+  const [showSkeleton, setShowSkeleton] = useState(true);
+  const [showCom, setShowCom] = useState(true);
+  const [showSockets, setShowSockets] = useState(true);
+  const [showFrustum, setShowFrustum] = useState(true);
+  const [snapCameraTrigger, setSnapCameraTrigger] = useState(0);
 
-  const skeletonLines = useMemo(() => {
+  useEffect(() => {
     if (!viewport) {
-      return [];
+      return;
     }
-    const pts = viewport.skeleton_segments;
-    const lines: Array<{
-      x1: number;
-      y1: number;
-      x2: number;
-      y2: number;
-    }> = [];
-    for (let i = 0; i + 5 < pts.length; i += 6) {
-      const aH = viewAxis === "front" ? pts[i] : pts[i + 2];
-      const aY = pts[i + 1];
-      const bH = viewAxis === "front" ? pts[i + 3] : pts[i + 5];
-      const bY = pts[i + 4];
-      lines.push({ x1: aH, y1: aY, x2: bH, y2: bY });
+    if (
+      selectedEffectorKey !== null &&
+      !viewport.effectors.some((eff) => eff.key === selectedEffectorKey)
+    ) {
+      setSelectedEffectorKey(null);
     }
-    return lines;
-  }, [viewport, viewAxis]);
-
-  const toSvg = (horiz: number, vertY: number): { cx: number; cy: number } => {
-    const scale = 210;
-    return {
-      cx: 260 + horiz * scale,
-      cy: 430 - vertY * scale,
-    };
-  };
-
-  const comWorldPt = viewport
-    ? toSvg(
-        viewAxis === "front" ? viewport.com_world[0] : viewport.com_world[2],
-        viewport.com_world[1],
-      )
-    : null;
-  const comFloorPt = viewport
-    ? toSvg(
-        viewAxis === "front" ? viewport.com_floor[0] : viewport.com_floor[2],
-        viewport.com_floor[1],
-      )
-    : null;
+  }, [viewport, selectedEffectorKey]);
 
   return (
     <div className="flex h-full flex-col bg-zinc-950">
@@ -84,16 +62,18 @@ export function Viewport3DPanel({
               {opt.label}
             </button>
           ))}
+          <button
+            type="button"
+            onClick={() => setSnapCameraTrigger((c) => c + 1)}
+            className="ml-1 flex items-center gap-1 rounded border border-zinc-700 bg-zinc-950 px-2 py-0.5 text-[11px] text-sky-200 hover:border-sky-500"
+            title="Cadrer la camera 3D sur la camera Ren'Py"
+          >
+            <Crosshair className="h-3 w-3" />
+            <span>Vue Camera</span>
+          </button>
         </div>
 
         <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => setViewAxis((v) => (v === "front" ? "side" : "front"))}
-            className="rounded border border-zinc-700 bg-zinc-950 px-2 py-0.5 text-[11px] text-zinc-200 hover:border-zinc-500"
-          >
-            {viewAxis === "front" ? "Vue Face (X/Y)" : "Vue Profil (Z/Y)"}
-          </button>
           <button
             type="button"
             onClick={() => void onSendAction("reset_pose")}
@@ -113,109 +93,90 @@ export function Viewport3DPanel({
         </div>
       </div>
 
-      <div className="relative flex flex-1 items-center justify-center overflow-hidden p-4">
-        {!viewport ? (
-          <div className="text-xs text-zinc-500">Chargement du viewport 3D...</div>
-        ) : (
-          <svg
-            viewBox="0 0 520 460"
-            className="h-full max-h-[520px] w-full max-w-[560px] rounded-lg border border-zinc-800 bg-zinc-900/50"
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800/80 bg-zinc-950 px-3 py-1.5 text-[11px]">
+        <div className="flex flex-wrap items-center gap-1">
+          <Move3D className="mr-0.5 h-3.5 w-3.5 text-amber-400" />
+          <span className="mr-1 text-zinc-400">Gizmo IK :</span>
+          <button
+            type="button"
+            onClick={() => setSelectedEffectorKey(null)}
+            className={`rounded border px-1.5 py-0.5 transition ${
+              selectedEffectorKey === null
+                ? "border-zinc-500 bg-zinc-800 text-zinc-100"
+                : "border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200"
+            }`}
           >
-            <line x1="20" y1="430" x2="500" y2="430" stroke="#3f3f46" strokeWidth="1.5" />
-            <line
-              x1="260"
-              y1="20"
-              x2="260"
-              y2="445"
-              stroke="#27272a"
-              strokeDasharray="4 4"
-              strokeWidth="1"
-            />
+            Aucun
+          </button>
+          {viewport?.effectors.map((eff) => (
+            <button
+              key={eff.key}
+              type="button"
+              onClick={() => setSelectedEffectorKey(eff.key)}
+              className={`rounded border px-1.5 py-0.5 font-mono transition ${
+                selectedEffectorKey === eff.key
+                  ? "border-amber-500 bg-amber-500/20 text-amber-200"
+                  : eff.enabled
+                    ? "border-sky-500/40 bg-sky-500/10 text-sky-300 hover:border-amber-400"
+                    : "border-zinc-800 bg-zinc-950 text-zinc-400 hover:text-zinc-200"
+              }`}
+            >
+              {eff.key}
+            </button>
+          ))}
+        </div>
 
-            {skeletonLines.map((seg, idx) => {
-              const p1 = toSvg(seg.x1, seg.y1);
-              const p2 = toSvg(seg.x2, seg.y2);
-              return (
-                <g key={idx}>
-                  <line
-                    x1={p1.cx}
-                    y1={p1.cy}
-                    x2={p2.cx}
-                    y2={p2.cy}
-                    stroke="#eab308"
-                    strokeWidth="3.5"
-                    strokeLinecap="round"
-                  />
-                  <circle cx={p1.cx} cy={p1.cy} r="3.5" fill="#f4f4f5" />
-                  <circle cx={p2.cx} cy={p2.cy} r="3.5" fill="#f4f4f5" />
-                </g>
-              );
-            })}
+        <div className="flex flex-wrap items-center gap-1.5 text-zinc-300">
+          {(
+            [
+              { label: "Maillages", value: showMeshes, toggle: () => setShowMeshes((v) => !v) },
+              { label: "Wire", value: showWireframe, toggle: () => setShowWireframe((v) => !v) },
+              {
+                label: "Squelette",
+                value: showSkeleton,
+                toggle: () => setShowSkeleton((v) => !v),
+              },
+              { label: "CoM", value: showCom, toggle: () => setShowCom((v) => !v) },
+              { label: "Sockets", value: showSockets, toggle: () => setShowSockets((v) => !v) },
+              { label: "Frustum", value: showFrustum, toggle: () => setShowFrustum((v) => !v) },
+            ] as const
+          ).map((item) => (
+            <button
+              key={item.label}
+              type="button"
+              onClick={item.toggle}
+              className={`rounded border px-1.5 py-0.5 transition ${
+                item.value
+                  ? "border-zinc-600 bg-zinc-800 text-zinc-100"
+                  : "border-zinc-800 bg-zinc-950 text-zinc-500 hover:text-zinc-300"
+              }`}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+      </div>
 
-            {comWorldPt && comFloorPt && (
-              <g>
-                <line
-                  x1={comWorldPt.cx}
-                  y1={comWorldPt.cy}
-                  x2={comFloorPt.cx}
-                  y2={comFloorPt.cy}
-                  stroke={viewport.is_balanced ? "#22c55e" : "#ef4444"}
-                  strokeDasharray="4 3"
-                  strokeWidth="1.5"
-                />
-                <circle
-                  cx={comWorldPt.cx}
-                  cy={comWorldPt.cy}
-                  r="6"
-                  fill={viewport.is_balanced ? "#22c55e" : "#ef4444"}
-                />
-                <circle
-                  cx={comFloorPt.cx}
-                  cy={comFloorPt.cy}
-                  r="5"
-                  fill="none"
-                  stroke={viewport.is_balanced ? "#22c55e" : "#ef4444"}
-                  strokeWidth="2"
-                />
-              </g>
-            )}
+      <div className="relative min-h-0 flex-1 overflow-hidden">
+        <ThreeViewportCanvas
+          viewport={viewport}
+          selectedEffectorKey={selectedEffectorKey}
+          showMeshes={showMeshes}
+          showWireframe={showWireframe}
+          showSkeleton={showSkeleton}
+          showCom={showCom}
+          showSockets={showSockets}
+          showFrustum={showFrustum}
+          snapCameraTrigger={snapCameraTrigger}
+          onSelectEffector={setSelectedEffectorKey}
+          onSendAction={onSendAction}
+        />
 
-            {viewport.effectors.map((eff) => {
-              const hCoord =
-                viewAxis === "front" ? eff.target_position[0] : eff.target_position[2];
-              const pt = toSvg(hCoord, eff.target_position[1]);
-              return (
-                <g key={eff.key}>
-                  <circle
-                    cx={pt.cx}
-                    cy={pt.cy}
-                    r={eff.enabled ? 7 : 5}
-                    fill={eff.enabled ? "#38bdf8" : "#52525b"}
-                    fillOpacity={eff.enabled ? 0.35 : 0.25}
-                    stroke={eff.enabled ? "#38bdf8" : "#71717a"}
-                    strokeWidth="1.5"
-                  />
-                  <text
-                    x={pt.cx + 9}
-                    y={pt.cy + 3}
-                    fill={eff.enabled ? "#bae6fd" : "#71717a"}
-                    fontSize="10"
-                    fontFamily="monospace"
-                  >
-                    {eff.key}
-                  </text>
-                </g>
-              );
-            })}
-
-            <text x="14" y="22" fill="#a1a1aa" fontSize="11" fontFamily="monospace">
-              Template: {viewport.template_id} | Solveur: {viewport.solver_name.toUpperCase()} |
-              Maillages: {viewport.meshes.length}
-            </text>
-            <text x="14" y="38" fill="#71717a" fontSize="10" fontFamily="monospace">
-              Cadrage: {viewport.active_framing} | Vue orthographique temps reel (Three.js 3D en Etape 4)
-            </text>
-          </svg>
+        {viewport && (
+          <div className="pointer-events-none absolute top-2.5 left-3 rounded border border-zinc-800/80 bg-zinc-950/75 px-2.5 py-1 font-mono text-[10px] text-zinc-300 backdrop-blur-xs">
+            {viewport.template_id} | {viewport.solver_name.toUpperCase()} |{" "}
+            {viewport.meshes.length} maillages | Orbite: clic gauche, Zoom: molette, Pan: clic droit
+          </div>
         )}
       </div>
 
