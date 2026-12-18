@@ -321,3 +321,46 @@ def test_api_chat_and_websocket_viewport_sync(tmp_path: Path) -> None:
     clear_res = client.delete("/api/chat/history")
     assert clear_res.status_code == 200
     assert client.get("/api/chat/history").json() == []
+
+
+def test_api_serves_compiled_frontend_spa_if_present(tmp_path: Path) -> None:
+    dist_dir = tmp_path / "dist"
+    (dist_dir / "assets").mkdir(parents=True)
+    (dist_dir / "index.html").write_text(
+        "<!doctype html><html><body><div id='root'>Renderks</div></body></html>",
+        encoding="utf-8",
+    )
+    (dist_dir / "assets" / "app.js").write_text("console.log('ok');", encoding="utf-8")
+
+    cfg = AppConfig(
+        projects_dir=str(tmp_path / "projects"),
+        runs_dir=str(tmp_path / "runs"),
+        fast_dev_run=True,
+        ai_backend="mock",
+    )
+    app = create_app(
+        config=cfg,
+        config_path=tmp_path / "config.yaml",
+        env_path=tmp_path / ".env",
+        frontend_dist_dir=dist_dir,
+    )
+    client = TestClient(app)
+
+    root_res = client.get("/")
+    assert root_res.status_code == 200
+    assert "Renderks" in root_res.text
+
+    spa_res = client.get("/studio/char_alice")
+    assert spa_res.status_code == 200
+    assert "Renderks" in spa_res.text
+
+    asset_res = client.get("/assets/app.js")
+    assert asset_res.status_code == 200
+    assert "console.log('ok')" in asset_res.text
+
+    health_res = client.get("/api/health")
+    assert health_res.status_code == 200
+    assert health_res.json() == {"status": "ok"}
+
+    missing_api = client.get("/api/nonexistent_route")
+    assert missing_api.status_code == 404
