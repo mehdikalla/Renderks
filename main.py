@@ -299,7 +299,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.mode == "ui":
-        STRATEGIES["ui"](config=config, template_id=args.template)
+        ui_cfg = config.model_copy(update={"active_project": project_id})
+        STRATEGIES["ui"](config=ui_cfg, template_id=args.template)
         return 0
 
     log_error(f"Mode inconnu : '{args.mode}'.")

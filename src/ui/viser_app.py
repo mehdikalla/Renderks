@@ -1,4 +1,4 @@
-"""src/ui/viser_app.py — Viewport 3D interactif Viser pour visualiser la physique."""
+"""src/ui/viser_app.py — Studio WebGL 3 onglets Viser (Physique, Concept, Rendu & Ren'Py)."""
 
 from __future__ import annotations
 
@@ -8,8 +8,15 @@ from typing import Any
 import numpy as np
 import viser
 
-from src.core3d.math.transforms import decompose_se3
-from src.schemas import FramingPreset
+from src.core3d.math.transforms import decompose_se3, matrix_to_quat, normalize_vec
+from src.schemas import (
+    AIBackendType,
+    AppConfig,
+    CameraSpec,
+    CutoutModeType,
+    EntityCategory,
+    FramingPreset,
+)
 from src.ui.controller import (
     BalanceMode,
     PhysicsSandboxController,
@@ -17,6 +24,8 @@ from src.ui.controller import (
     ViewportSnapshot,
     xyzw_to_wxyz,
 )
+from src.ui.preview_utils import make_placeholder_image
+from src.ui.workspace_bridge import WorkspaceBridge
 from src.utils.logging_utils import log_info
 
 
@@ -24,8 +33,26 @@ def _set_gui_value(handle: Any, value: Any) -> None:
     handle.value = value
 
 
+def _camera_spec_to_wxyz(camera: CameraSpec) -> tuple[float, float, float, float]:
+    """Calcule le quaternion Viser (w, x, y, z) OpenCV (+Z avant, +X droite, +Y bas)."""
+    pos = np.asarray(camera.position, dtype=np.float64)
+    tgt = np.asarray(camera.look_at, dtype=np.float64)
+    forward = normalize_vec(tgt - pos)
+    if float(np.linalg.norm(forward)) < 1e-12:
+        forward = np.array([0.0, 0.0, -1.0], dtype=np.float64)
+
+    up_world = np.array([0.0, 1.0, 0.0], dtype=np.float64)
+    if abs(float(np.dot(forward, up_world))) > 0.999:
+        up_world = np.array([0.0, 0.0, 1.0], dtype=np.float64)
+
+    right = normalize_vec(np.cross(forward, up_world))
+    down = normalize_vec(np.cross(forward, right))
+    rot_cam_to_world = np.column_stack([right, down, forward])
+    return xyzw_to_wxyz(matrix_to_quat(rot_cam_to_world))
+
+
 class ViserPhysicsApp:
-    """Serveur WebGL Viser pilote en Python pour tester cinematique et physique 3D."""
+    """Studio interactif Viser a 3 onglets pour tester tout le pipeline Renderks."""
 
     TEMPLATE_OPTIONS: tuple[str, ...] = (
         "humanoid_anime",
@@ -34,20 +61,29 @@ class ViserPhysicsApp:
         "prop_rigid",
         "decor_stage",
     )
+    FRAMING_OPTIONS: tuple[FramingPreset, ...] = (
+        "closeup",
+        "bust",
+        "waist",
+        "full_body",
+        "three_quarter",
+    )
 
     def __init__(
         self,
         controller: PhysicsSandboxController,
         host: str = "0.0.0.0",
         port: int = 8080,
+        bridge: WorkspaceBridge | None = None,
     ) -> None:
         self.controller = controller
+        self.bridge = bridge or WorkspaceBridge(AppConfig(fast_dev_run=True), controller)
         self.host = host
         self.port = port
         self.server = viser.ViserServer(
             host=host,
             port=port,
-            label="Renderks - Bac a sable physique 3D",
+            label="Renderks - Studio 3D & Ren'Py",
         )
 
         self._syncing_gui: bool = False
@@ -56,6 +92,7 @@ class ViserPhysicsApp:
         self._show_skeleton: bool = True
         self._show_com: bool = True
         self._show_sockets: bool = True
+        self._show_frustum: bool = True
         self._fk_clamp: bool = True
 
         self._active_mesh_names: set[str] = set()
@@ -66,6 +103,7 @@ class ViserPhysicsApp:
         self._setup_environment()
         self._build_gui()
         self._rebuild_template_controls()
+        self._refresh_workspace_lists()
         self.sync_scene(self.controller.build_snapshot())
 
     def _setup_environment(self) -> None:
@@ -90,6 +128,13 @@ class ViserPhysicsApp:
             client.camera.far = cam.far
 
     def _apply_camera_preset(self, preset: FramingPreset) -> None:
+        self.bridge.active_framing = preset
+        self._syncing_gui = True
+        try:
+            _set_gui_value(self._render_framing_dd, preset)
+        finally:
+            self._syncing_gui = False
+
         cam = self.controller.compute_camera_for_preset(preset)
         for client in self.server.get_clients().values():
             client.camera.position = cam.position
@@ -97,10 +142,36 @@ class ViserPhysicsApp:
             client.camera.fov = math.radians(cam.fov_y_deg)
             client.camera.near = cam.near
             client.camera.far = cam.far
+        self._sync_camera_frustum(cam)
+
+    def _sync_camera_frustum(self, cam: CameraSpec | None = None) -> None:
+        if not self._show_frustum:
+            self.server.scene.remove_by_name("/camera/renpy_frustum")
+            return
+        spec = cam or self.controller.compute_camera_for_preset(self.bridge.active_framing)
+        aspect = float(spec.resolution[0]) / float(max(1, spec.resolution[1]))
+        self.server.scene.add_camera_frustum(
+            "/camera/renpy_frustum",
+            fov=math.radians(spec.fov_y_deg),
+            aspect=aspect,
+            scale=0.25,
+            thickness=0.008,
+            color=(90, 210, 255),
+            position=spec.position,
+            wxyz=_camera_spec_to_wxyz(spec),
+        )
 
     def _build_gui(self) -> None:
-        gui = self.server.gui
+        tabs = self.server.gui.add_tab_group()
+        with tabs.add_tab("Physique 3D"):
+            self._build_physics_tab(self.server.gui)
+        with tabs.add_tab("Projet & Concept"):
+            self._build_project_concept_tab(self.server.gui)
+        with tabs.add_tab("Rendu & Ren'Py"):
+            self._build_render_export_tab(self.server.gui)
+        self._wire_callbacks()
 
+    def _build_physics_tab(self, gui: viser.GuiApi) -> None:
         with gui.add_folder("1. Template & Morphologie"):
             self._template_dd = gui.add_dropdown(
                 "Template",
@@ -186,6 +257,7 @@ class ViserPhysicsApp:
             self._show_skel_cb = gui.add_checkbox("Squelette", initial_value=True)
             self._show_com_cb = gui.add_checkbox("Centre de masse (CoM)", initial_value=True)
             self._show_sockets_cb = gui.add_checkbox("Sockets", initial_value=True)
+            self._show_frustum_cb = gui.add_checkbox("Frustum camera Ren'Py", initial_value=True)
             self._cam_buttons: dict[FramingPreset, viser.GuiButtonHandle] = {
                 "closeup": gui.add_button("Cadrage Closeup"),
                 "bust": gui.add_button("Cadrage Bust"),
@@ -197,9 +269,147 @@ class ViserPhysicsApp:
         with gui.add_folder("6. Diagnostic Physique"):
             self._diag_md = gui.add_markdown(self.controller.format_diagnostic_markdown())
 
-        self._wire_callbacks()
+    def _build_project_concept_tab(self, gui: viser.GuiApi) -> None:
+        active_proj = self.bridge.get_active_project()
+        init_pid = active_proj.project_id if active_proj else "sandbox_demo"
+        init_pname = active_proj.name if active_proj else "Sandbox Demo"
+        init_pos = (
+            active_proj.global_style.positive_prompt
+            if active_proj
+            else "clean anime cel shading, crisp dark ink lineart, soft studio lighting"
+        )
+        init_neg = (
+            active_proj.global_style.negative_prompt
+            if active_proj
+            else "3d render, photorealistic, blurry, deformed hands, watermark"
+        )
+
+        with gui.add_folder("1. Projet & Style Global"):
+            self._proj_select_dd = gui.add_dropdown(
+                "Projets existants",
+                options=("(aucun)",),
+                initial_value="(aucun)",
+            )
+            self._proj_id_txt = gui.add_text("ID Projet (slug)", initial_value=init_pid)
+            self._proj_name_txt = gui.add_text("Nom Projet", initial_value=init_pname)
+            self._proj_load_btn = gui.add_button("Creer / Charger projet")
+            self._style_pos_txt = gui.add_text(
+                "Style positif",
+                initial_value=init_pos,
+                multiline=True,
+            )
+            self._style_neg_txt = gui.add_text(
+                "Style negatif",
+                initial_value=init_neg,
+                multiline=True,
+            )
+            self._style_save_btn = gui.add_button("Appliquer style global")
+
+        with gui.add_folder("2. Concept d'Entite & Validation"):
+            self._ent_id_txt = gui.add_text("ID Entite (slug)", initial_value="char_alice")
+            self._ent_name_txt = gui.add_text("Nom Entite", initial_value="Alice")
+            self._ent_cat_dd = gui.add_dropdown(
+                "Categorie",
+                options=("character", "prop", "decor"),
+                initial_value="character",
+            )
+            self._ent_prompt_txt = gui.add_text(
+                "Prompt concept",
+                initial_value="young detective, short navy bob hair, amber eyes",
+                multiline=True,
+            )
+            self._ent_vars_slider = gui.add_slider(
+                "Nb variations",
+                min=1,
+                max=6,
+                step=1,
+                initial_value=4,
+            )
+            self._ent_gen_btn = gui.add_button("Generer panel de concepts")
+            self._concept_grid_img = gui.add_image(
+                make_placeholder_image("Panel de concepts (non genere)"),
+                label="Panel de variations",
+            )
+            self._var_select_dd = gui.add_dropdown(
+                "Variation",
+                options=("var_01", "var_02", "var_03", "var_04"),
+                initial_value="var_01",
+            )
+            self._ent_validate_btn = gui.add_button("Valider entite")
+            self._face_crop_img = gui.add_image(
+                make_placeholder_image("Ref canonique / Face crop", height=110),
+                label="Reference canonique",
+            )
+
+        with gui.add_folder("3. Registre & Etat Projet"):
+            self._ent_load_dd = gui.add_dropdown(
+                "Entite du projet",
+                options=("(aucune)",),
+                initial_value="(aucune)",
+            )
+            self._ent_load_btn = gui.add_button("Charger entite dans viewport")
+            self._project_status_md = gui.add_markdown(self.bridge.get_project_status_markdown())
+
+    def _build_render_export_tab(self, gui: viser.GuiApi) -> None:
+        with gui.add_folder("1. Passes 3D (ModernGL)"):
+            self._render_framing_dd = gui.add_dropdown(
+                "Cadrage rendu",
+                options=self.FRAMING_OPTIONS,
+                initial_value=self.bridge.active_framing,
+            )
+            self._preview_passes_btn = gui.add_button("Previsualiser 6 passes (ModernGL)")
+            self._passes_sheet_img = gui.add_image(
+                make_placeholder_image("Passes 3D (Depth, Normal, Seg, Alpha, Pose, Crease)"),
+                label="Planche 6 passes",
+            )
+
+        with gui.add_folder("2. Etat de Scene JSON"):
+            self._scene_id_txt = gui.add_text("ID Scene (slug)", initial_value="scene_01")
+            self._scene_tag_txt = gui.add_text("Image tag Ren'Py", initial_value="alice neutral")
+            self._scene_delta_txt = gui.add_text(
+                "Prompt delta scene",
+                initial_value="",
+                multiline=True,
+            )
+            self._scene_save_btn = gui.add_button("Sauvegarder scene JSON")
+            self._scene_load_dd = gui.add_dropdown(
+                "Scenes du projet",
+                options=("(aucune)",),
+                initial_value="(aucune)",
+            )
+            self._scene_load_btn = gui.add_button("Charger scene dans viewport")
+
+        with gui.add_folder("3. Rendu IA, Export Ren'Py & Batch"):
+            self._ai_backend_dd = gui.add_dropdown(
+                "Backend IA",
+                options=("mock", "diffusers_sdxl"),
+                initial_value="mock",
+            )
+            self._cutout_mode_dd = gui.add_dropdown(
+                "Detourage",
+                options=("trimap_matting", "alpha_3d_strict"),
+                initial_value=self.bridge.config.cutout_mode,
+            )
+            self._fast_dev_cb = gui.add_checkbox(
+                "Mode rapide CPU (fast_dev_run)",
+                initial_value=True,
+            )
+            self._render_export_btn = gui.add_button("Rendre & Exporter Ren'Py")
+            self._render_result_img = gui.add_image(
+                make_placeholder_image("Rendu final RGBA sur damier"),
+                label="Apercu Sprite Ren'Py",
+            )
+            self._batch_btn = gui.add_button("Re-rendre scenes obsoletes (Batch)")
+            self._export_status_md = gui.add_markdown(
+                "Pret pour previsualisation et export Ren'Py."
+            )
 
     def _wire_callbacks(self) -> None:
+        self._wire_physics_callbacks()
+        self._wire_project_concept_callbacks()
+        self._wire_render_export_callbacks()
+
+    def _wire_physics_callbacks(self) -> None:
         @self._template_dd.on_update
         def _on_template(_: Any) -> None:
             if self._syncing_gui:
@@ -369,8 +579,272 @@ class ViserPhysicsApp:
             self._show_sockets = bool(self._show_sockets_cb.value)
             self.sync_scene(self.controller.build_snapshot())
 
+        @self._show_frustum_cb.on_update
+        def _on_show_frustum(_: Any) -> None:
+            self._show_frustum = bool(self._show_frustum_cb.value)
+            self._sync_camera_frustum()
+
         for preset_name, btn in self._cam_buttons.items():
             self._bind_camera_btn(btn, preset_name)
+
+    def _wire_project_concept_callbacks(self) -> None:
+        @self._proj_select_dd.on_update
+        def _on_proj_select(_: Any) -> None:
+            if self._syncing_gui:
+                return
+            val = str(self._proj_select_dd.value)
+            if val == "(aucun)":
+                return
+            try:
+                proj = self.bridge.create_or_load_project(val)
+                self._sync_project_fields(proj)
+                self._refresh_workspace_lists()
+            except Exception as exc:
+                self._project_status_md.content = f"**[ERREUR]** {exc}"
+
+        @self._proj_load_btn.on_click
+        def _on_proj_load(_: Any) -> None:
+            try:
+                proj = self.bridge.create_or_load_project(
+                    project_id=str(self._proj_id_txt.value),
+                    name=str(self._proj_name_txt.value),
+                    positive_prompt=str(self._style_pos_txt.value),
+                    negative_prompt=str(self._style_neg_txt.value),
+                )
+                self._sync_project_fields(proj)
+                self._refresh_workspace_lists()
+            except Exception as exc:
+                self._project_status_md.content = f"**[ERREUR]** {exc}"
+
+        @self._style_save_btn.on_click
+        def _on_style_save(_: Any) -> None:
+            try:
+                proj = self.bridge.update_project_style(
+                    positive_prompt=str(self._style_pos_txt.value),
+                    negative_prompt=str(self._style_neg_txt.value),
+                )
+                self._sync_project_fields(proj)
+                self._refresh_workspace_lists()
+            except Exception as exc:
+                self._project_status_md.content = f"**[ERREUR]** {exc}"
+
+        @self._ent_gen_btn.on_click
+        def _on_ent_gen(_: Any) -> None:
+            try:
+                cat_raw = str(self._ent_cat_dd.value)
+                cat: EntityCategory = (
+                    "prop"
+                    if cat_raw == "prop"
+                    else ("decor" if cat_raw == "decor" else "character")
+                )
+                backend = self._selected_ai_backend()
+                fast_dev = bool(self._fast_dev_cb.value)
+                _, cands, grid_rgb = self.bridge.generate_entity_concept(
+                    entity_id=str(self._ent_id_txt.value),
+                    display_name=str(self._ent_name_txt.value),
+                    category=cat,
+                    prompt=str(self._ent_prompt_txt.value),
+                    num_variations=int(self._ent_vars_slider.value),
+                    ai_backend=backend,
+                    fast_dev_run=fast_dev,
+                )
+                self._concept_grid_img.image = grid_rgb
+                var_opts = tuple(c.variation_id for c in cands)
+                self._syncing_gui = True
+                try:
+                    self._var_select_dd.options = var_opts
+                    _set_gui_value(self._var_select_dd, var_opts[0])
+                finally:
+                    self._syncing_gui = False
+                self._refresh_workspace_lists()
+            except Exception as exc:
+                self._project_status_md.content = f"**[ERREUR]** {exc}"
+
+        @self._ent_validate_btn.on_click
+        def _on_ent_validate(_: Any) -> None:
+            try:
+                _, face_rgb = self.bridge.validate_entity_concept(
+                    entity_id=str(self._ent_id_txt.value),
+                    variation_id=str(self._var_select_dd.value),
+                )
+                if face_rgb is not None:
+                    self._face_crop_img.image = face_rgb
+                self._refresh_workspace_lists()
+            except Exception as exc:
+                self._project_status_md.content = f"**[ERREUR]** {exc}"
+
+        @self._ent_load_btn.on_click
+        def _on_ent_load(_: Any) -> None:
+            val = str(self._ent_load_dd.value)
+            if val == "(aucune)":
+                return
+            try:
+                snap = self.bridge.load_entity_into_viewport(val)
+                self._rebuild_if_template_switched(snap.template_id)
+                self._rebuild_template_controls()
+                self.sync_scene(snap)
+                self._refresh_workspace_lists()
+            except Exception as exc:
+                self._project_status_md.content = f"**[ERREUR]** {exc}"
+
+    def _wire_render_export_callbacks(self) -> None:
+        @self._render_framing_dd.on_update
+        def _on_render_framing(_: Any) -> None:
+            if self._syncing_gui:
+                return
+            framing = self._selected_framing()
+            self._apply_camera_preset(framing)
+
+        @self._preview_passes_btn.on_click
+        def _on_preview_passes(_: Any) -> None:
+            try:
+                bundle, sheet = self.bridge.render_live_passes_preview(
+                    framing=self._selected_framing(),
+                    resolution=(256, 256),
+                )
+                self._passes_sheet_img.image = sheet
+                self._export_status_md.content = (
+                    f"Passes 3D previsualisees ({bundle.meta.width}x{bundle.meta.height}, "
+                    f"{len(bundle.meta.segmentation_palette)} segments Color ID)."
+                )
+            except Exception as exc:
+                self._export_status_md.content = f"**[ERREUR]** {exc}"
+
+        @self._scene_save_btn.on_click
+        def _on_scene_save(_: Any) -> None:
+            try:
+                saved = self.bridge.save_viewport_as_scene(
+                    scene_id=str(self._scene_id_txt.value),
+                    image_tag=str(self._scene_tag_txt.value),
+                    framing=self._selected_framing(),
+                    prompt_delta=str(self._scene_delta_txt.value),
+                    cutout_mode=self._selected_cutout_mode(),
+                )
+                self._refresh_workspace_lists()
+                self._export_status_md.content = (
+                    f"Scene `{saved.scene_id}` sauvegardee (`{saved.scene_hash[:18]}...`)."
+                )
+            except Exception as exc:
+                self._export_status_md.content = f"**[ERREUR]** {exc}"
+
+        @self._scene_load_btn.on_click
+        def _on_scene_load(_: Any) -> None:
+            val = str(self._scene_load_dd.value)
+            if val == "(aucune)":
+                return
+            try:
+                snap = self.bridge.load_scene_into_viewport(val)
+                self._rebuild_if_template_switched(snap.template_id)
+                self._rebuild_template_controls()
+                self.sync_scene(snap)
+                self._apply_camera_preset(self.bridge.active_framing)
+                self._refresh_workspace_lists()
+                self._export_status_md.content = f"Scene `{val}` chargee dans le viewport."
+            except Exception as exc:
+                self._export_status_md.content = f"**[ERREUR]** {exc}"
+
+        @self._render_export_btn.on_click
+        def _on_render_export(_: Any) -> None:
+            try:
+                res, manifest, preview_rgb, rpy_text = self.bridge.render_and_export_current_scene(
+                    scene_id=str(self._scene_id_txt.value),
+                    image_tag=str(self._scene_tag_txt.value),
+                    framing=self._selected_framing(),
+                    prompt_delta=str(self._scene_delta_txt.value),
+                    ai_backend=self._selected_ai_backend(),
+                    cutout_mode=self._selected_cutout_mode(),
+                    fast_dev_run=bool(self._fast_dev_cb.value),
+                )
+                self._render_result_img.image = preview_rgb
+                self._refresh_workspace_lists()
+                excerpt = "\n".join(rpy_text.splitlines()[-6:])
+                self._export_status_md.content = (
+                    f"**Rendu `{res.backend_name}` termine en {res.duration_sec:.2f}s** | "
+                    f"Assets exportes : {len(manifest.assets)}\n\n```rpy\n{excerpt}\n```"
+                )
+            except Exception as exc:
+                self._export_status_md.content = f"**[ERREUR]** {exc}"
+
+        @self._batch_btn.on_click
+        def _on_batch(_: Any) -> None:
+            try:
+                report = self.bridge.run_project_batch_rerender(
+                    ai_backend=self._selected_ai_backend(),
+                    cutout_mode=self._selected_cutout_mode(),
+                    fast_dev_run=bool(self._fast_dev_cb.value),
+                )
+                self._refresh_workspace_lists()
+                self._export_status_md.content = (
+                    f"**Batch termine (Style v{report['style_version']})** : "
+                    f"{len(report['rendered_scene_ids'])} scene(s) re-rendue(s), "
+                    f"{report['skipped_count']} deja a jour."
+                )
+            except Exception as exc:
+                self._export_status_md.content = f"**[ERREUR]** {exc}"
+
+    def _selected_framing(self) -> FramingPreset:
+        raw = str(self._render_framing_dd.value)
+        for opt in self.FRAMING_OPTIONS:
+            if opt == raw:
+                return opt
+        return "bust"
+
+    def _selected_ai_backend(self) -> AIBackendType:
+        return "diffusers_sdxl" if str(self._ai_backend_dd.value) == "diffusers_sdxl" else "mock"
+
+    def _selected_cutout_mode(self) -> CutoutModeType:
+        return (
+            "alpha_3d_strict"
+            if str(self._cutout_mode_dd.value) == "alpha_3d_strict"
+            else "trimap_matting"
+        )
+
+    def _sync_project_fields(self, project: Any) -> None:
+        self._syncing_gui = True
+        try:
+            _set_gui_value(self._proj_id_txt, project.project_id)
+            _set_gui_value(self._proj_name_txt, project.name)
+            _set_gui_value(self._style_pos_txt, project.global_style.positive_prompt)
+            _set_gui_value(self._style_neg_txt, project.global_style.negative_prompt)
+        finally:
+            self._syncing_gui = False
+
+    def _refresh_workspace_lists(self) -> None:
+        projects = self.bridge.list_projects()
+        proj_opts = tuple(projects) if projects else ("(aucun)",)
+        active_pid = (
+            self.bridge.active_project_id
+            if self.bridge.active_project_id in projects
+            else proj_opts[0]
+        )
+
+        entities = self.bridge.list_entities()
+        ent_opts = tuple(e.entity_id for e in entities) if entities else ("(aucune)",)
+        active_eid = (
+            self.bridge.active_entity_id
+            if self.bridge.active_entity_id in ent_opts
+            else ent_opts[0]
+        )
+
+        scenes = self.bridge.list_scenes()
+        scene_opts = tuple(s.scene_id for s in scenes) if scenes else ("(aucune)",)
+        active_sid = (
+            self.bridge.active_scene_id
+            if self.bridge.active_scene_id in scene_opts
+            else scene_opts[0]
+        )
+
+        self._syncing_gui = True
+        try:
+            self._proj_select_dd.options = proj_opts
+            _set_gui_value(self._proj_select_dd, active_pid)
+            self._ent_load_dd.options = ent_opts
+            _set_gui_value(self._ent_load_dd, active_eid)
+            self._scene_load_dd.options = scene_opts
+            _set_gui_value(self._scene_load_dd, active_sid)
+            self._project_status_md.content = self.bridge.get_project_status_markdown()
+        finally:
+            self._syncing_gui = False
 
     def _bind_camera_btn(self, btn: viser.GuiButtonHandle, preset: FramingPreset) -> None:
         @btn.on_click
@@ -404,7 +878,6 @@ class ViserPhysicsApp:
             gizmo.remove()
         self._gizmo_handles.clear()
 
-        # Met a jour la liste des noeuds mobiles dans le menu FK
         movable = [
             nid
             for nid in self.controller.graph.topo_order
@@ -423,7 +896,6 @@ class ViserPhysicsApp:
         finally:
             self._syncing_gui = False
 
-        # Reconstruit les cases et gizmos IK pour chaque effecteur du template actif
         with self._ik_effectors_folder:
             for key, eff in self.controller.effectors.items():
                 label = f"{key} ({eff.kind})"
@@ -465,7 +937,7 @@ class ViserPhysicsApp:
             self.sync_scene(snap)
 
     def sync_scene(self, snapshot: ViewportSnapshot) -> None:
-        """Synchronise maillages, squelette, CoM, sockets, gizmos et diagnostics dans Viser."""
+        """Synchronise maillages, squelette, CoM, sockets, frustum, gizmos et diagnostics."""
         desired_meshes: dict[str, tuple[Any, tuple[int, int, int]]] = {}
         for nid, pair in snapshot.meshes.items():
             desired_meshes[f"/rig/{nid}"] = pair
@@ -488,7 +960,6 @@ class ViserPhysicsApp:
                 )
             self._active_mesh_names = set(desired_meshes.keys())
 
-            # Squelette
             if self._show_skeleton and len(snapshot.skeleton_segments) > 0:
                 self.server.scene.add_line_segments(
                     "/skeleton/bones",
@@ -500,7 +971,6 @@ class ViserPhysicsApp:
             else:
                 self.server.scene.remove_by_name("/skeleton/bones")
 
-            # Centre de masse et polygone d'appui
             if self._show_com:
                 com_color = (40, 200, 90) if snapshot.is_balanced else (235, 65, 65)
                 self.server.scene.add_icosphere(
@@ -543,7 +1013,6 @@ class ViserPhysicsApp:
                 ):
                     self.server.scene.remove_by_name(phys_name)
 
-            # Sockets
             desired_sockets = (
                 {f"/sockets/{sid}": mat for sid, mat in snapshot.socket_transforms.items()}
                 if self._show_sockets
@@ -562,7 +1031,8 @@ class ViserPhysicsApp:
                 )
             self._active_socket_names = set(desired_sockets.keys())
 
-            # Synchronisation GUI sans re-declencher de callbacks
+            self._sync_camera_frustum()
+
             self._syncing_gui = True
             try:
                 _set_gui_value(self._prop_cb, self.controller.attach_prop_enabled)
@@ -579,7 +1049,7 @@ class ViserPhysicsApp:
     def run_forever(self) -> None:
         """Demarre la boucle bloquante du serveur Viser."""
         log_info(
-            f"Viewport physique Viser actif sur http://localhost:{self.port} "
+            f"Studio Viser actif sur http://localhost:{self.port} "
             f"(bind {self.host}:{self.port})."
         )
         log_info(

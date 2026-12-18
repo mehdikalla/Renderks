@@ -25,7 +25,7 @@ Pour verifier le noyau et executer les tests rapides hors GPU :
 pytest
 ```
 
-Pour lancer le viewport 3D interactif (visualisation des templates simples, solveurs IK, bornes articulaires, gravite/sol, CoM et collisions) :
+Pour lancer le studio 3D interactif (3 onglets : **Physique 3D**, **Projet & Concept**, **Rendu & Ren'Py** — visualisation des templates, solveurs IK, bornes, CoM, collisions, panel de concepts, planche des 6 passes ModernGL, export `.rpy` et batch) :
 
 ```bash
 .venv/bin/python main.py --mode ui
