@@ -169,6 +169,10 @@ class PhysicsSandboxController:
             self._undo_stack.pop(0)
         self._redo_stack.clear()
 
+    def record_undo_snapshot(self) -> None:
+        """Enregistre manuellement un point de retour Undo (ex. debut de drag gizmo)."""
+        self._push_undo()
+
     def _restore_history(self, entry: _HistoryEntry) -> None:
         self.graph.world_root_transform = entry.world_root_transform.copy()
         self.graph.local_rotations = {k: v.copy() for k, v in entry.local_rotations.items()}
@@ -346,11 +350,13 @@ class PhysicsSandboxController:
         key: str,
         enabled: bool | None = None,
         target_position: tuple[float, float, float] | None = None,
+        record_undo: bool = True,
     ) -> ViewportSnapshot:
         """Met a jour un effecteur IK, resout l'IK puis applique les heuristiques."""
         if key not in self.effectors:
             raise KeyError(f"Effecteur '{key}' absent pour le template '{self.template_id}'.")
-        self._push_undo()
+        if record_undo:
+            self._push_undo()
         eff = self.effectors[key]
         if enabled is not None:
             if enabled and target_position is None and not eff.enabled:

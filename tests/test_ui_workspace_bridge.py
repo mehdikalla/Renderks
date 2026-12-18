@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import concurrent.futures
 import socket
 import sys
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pytest
+import viser
 from PIL import Image
 
 from src.schemas import AppConfig
@@ -143,5 +146,124 @@ def test_viser_three_tab_studio_init_and_frustum(tmp_path: Path) -> None:
     try:
         app.sync_scene(ctrl.trigger_two_hands_test())
         app._apply_camera_preset("bust")
+    finally:
+        app.stop()
+
+
+def test_viser_concurrent_gizmo_and_sync_thread_safety(tmp_path: Path) -> None:
+    port = _free_local_port()
+    cfg = AppConfig(
+        projects_dir=str(tmp_path / "projects"),
+        runs_dir=str(tmp_path / "runs"),
+        fast_dev_run=True,
+    )
+    ctrl = PhysicsSandboxController(template_id="humanoid_anime")
+    bridge = WorkspaceBridge(config=cfg, controller=ctrl)
+    app = ViserPhysicsApp(ctrl, host="127.0.0.1", port=port, bridge=bridge)
+    try:
+        gizmo = app._gizmo_handles["hand_r"]
+        gizmo_cbs: list[Any] = list(getattr(gizmo._impl_aux, "update_cb", []))
+        assert len(gizmo_cbs) >= 1
+
+        def _worker(idx: int) -> None:
+            pos = (-0.18 - (idx % 7) * 0.01, 1.15 + (idx % 5) * 0.02, 0.25 + (idx % 4) * 0.01)
+            if idx % 3 == 0:
+                with app._lock:
+                    snap = ctrl.set_effector(
+                        "hand_r",
+                        enabled=True,
+                        target_position=pos,
+                        record_undo=False,
+                    )
+                app.sync_scene(snap, skip_gizmo_key="hand_r")
+            elif idx % 3 == 1:
+                with app._lock:
+                    gizmo.position = pos
+                event = viser.TransformControlsEvent(
+                    client=None,
+                    client_id=None,
+                    target=gizmo,
+                    phase="update",
+                )
+                for cb in gizmo_cbs:
+                    cb(event)
+            else:
+                with app._lock:
+                    snap = ctrl.build_snapshot()
+                app.sync_scene(snap)
+                app._apply_camera_preset("bust" if idx % 2 == 0 else "full_body")
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=12) as pool:
+            futures = [pool.submit(_worker, idx) for idx in range(60)]
+            for fut in futures:
+                fut.result()
+
+        assert app.controller.effectors["hand_r"].enabled is True
+    finally:
+        app.stop()
+
+
+def test_viser_gizmo_drag_single_undo_point(tmp_path: Path) -> None:
+    port = _free_local_port()
+    cfg = AppConfig(
+        projects_dir=str(tmp_path / "projects"),
+        runs_dir=str(tmp_path / "runs"),
+        fast_dev_run=True,
+    )
+    ctrl = PhysicsSandboxController(template_id="humanoid_anime")
+    bridge = WorkspaceBridge(config=cfg, controller=ctrl)
+
+    initial_undo_len = len(ctrl._undo_stack)
+    ctrl.set_effector(
+        "hand_r",
+        enabled=True,
+        target_position=(-0.22, 1.20, 0.25),
+        record_undo=False,
+    )
+    assert len(ctrl._undo_stack) == initial_undo_len
+
+    ctrl.reset_pose()
+    baseline_undo_len = len(ctrl._undo_stack)
+
+    app = ViserPhysicsApp(ctrl, host="127.0.0.1", port=port, bridge=bridge)
+    try:
+        gizmo = app._gizmo_handles["hand_r"]
+        gizmo_cbs: list[Any] = list(getattr(gizmo._impl_aux, "update_cb", []))
+        assert len(gizmo_cbs) >= 1
+        cb = gizmo_cbs[0]
+
+        cb(
+            viser.TransformControlsEvent(
+                client=None,
+                client_id=None,
+                target=gizmo,
+                phase="start",
+            )
+        )
+        for step in range(5):
+            gizmo.position = (-0.18 - step * 0.02, 1.18 + step * 0.02, 0.28)
+            cb(
+                viser.TransformControlsEvent(
+                    client=None,
+                    client_id=None,
+                    target=gizmo,
+                    phase="update",
+                )
+            )
+        cb(
+            viser.TransformControlsEvent(
+                client=None,
+                client_id=None,
+                target=gizmo,
+                phase="end",
+            )
+        )
+
+        # Un seul point Undo doit avoir ete ajoute pour tout le geste de drag
+        assert len(ctrl._undo_stack) == baseline_undo_len + 1
+        assert ctrl.effectors["hand_r"].enabled is True
+
+        ctrl.undo()
+        assert ctrl.effectors["hand_r"].enabled is False
     finally:
         app.stop()
