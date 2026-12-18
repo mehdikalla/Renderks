@@ -4,6 +4,11 @@ from __future__ import annotations
 
 from typing import Literal
 
+from src.ai.intent import (
+    apply_command_batch_to_scene,
+    build_intent_context,
+    compile_intent,
+)
 from src.project import EntityRegistry, ProjectManager, SceneStore
 from src.schemas import (
     AppConfig,
@@ -15,8 +20,8 @@ from src.schemas import (
     SceneStateSchema,
     SocketAttachment,
 )
-from src.strategies.render_export import pose_scene_graphs
-from src.utils.logging_utils import log_info
+from src.strategies.render_export import _load_entity_graph, pose_scene_graphs
+from src.utils.logging_utils import log_info, log_warning
 
 
 def run_pose_scene(
@@ -29,6 +34,7 @@ def run_pose_scene(
     attach_prop_id: str | None = None,
     prompt_delta: str = "",
     render_seed: int | None = None,
+    pose_prompt: str | None = None,
 ) -> SceneStateSchema:
     """Cree ou met a jour un SceneStateSchema valide par le noyau 3D deterministe."""
     manager = ProjectManager(config.projects_dir)
@@ -82,13 +88,33 @@ def run_pose_scene(
         ),
     )
 
+    if pose_prompt is not None and pose_prompt.strip():
+        graph = _load_entity_graph(entity, registry)
+        intent_ctx = build_intent_context(
+            graph=graph,
+            instance_id=main_inst_id,
+            template_id=entity.rig_spec.template_id,
+            height_m=entity.rig_spec.morphology.height_m,
+            active_framing=framing,
+        )
+        batch = compile_intent(pose_prompt, intent_ctx, config)
+        scene, intent_warnings = apply_command_batch_to_scene(
+            scene=scene,
+            batch=batch,
+            graph=graph,
+            height_m=entity.rig_spec.morphology.height_m,
+            default_instance_id=main_inst_id,
+        )
+        for warn in intent_warnings:
+            log_warning(f"[IntentCompiler] {warn}")
+
     # Validation deterministe immediate par core3d (IK + heuristiques + sockets)
     pose_scene_graphs(scene=scene, registry=registry, solver_name=config.ik_solver)
 
     scene_store = SceneStore(manager, project_id)
     saved = scene_store.save_scene(scene, entity_hashes=registry.get_entity_hashes())
     log_info(
-        f"Scene '{saved.scene_id}' enregistree (cadrage={framing}, "
+        f"Scene '{saved.scene_id}' enregistree (cadrage={saved.camera.framing_preset}, "
         f"hash={saved.scene_hash[:18]}...)."
     )
     return saved

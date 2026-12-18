@@ -96,6 +96,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="Prompt de style global ou d'entite",
     )
     parser.add_argument(
+        "--pose_prompt",
+        type=str,
+        default=None,
+        help="Instruction de pose en langage naturel compilee par IntentCompiler (--mode pose)",
+    )
+    parser.add_argument(
         "--negative_prompt",
         type=str,
         default=None,
@@ -265,6 +271,7 @@ def main(argv: list[str] | None = None) -> int:
                 framing=args.framing,
                 attach_prop_id=args.attach_prop,
                 prompt_delta=args.prompt or "",
+                pose_prompt=args.pose_prompt,
             )
         except (FileNotFoundError, ValueError) as exc:
             log_error(str(exc))

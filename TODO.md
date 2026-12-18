@@ -37,4 +37,10 @@ Suivi d'avancement des jalons du pipeline hybride **3D deterministe -> Rendu art
 ## Jalon 5 - Interface 3D Viser et compilateur d'intention par API externe (`src/ui`, `src/ai/intent`)
 - [x] `PhysicsSandboxController` decouple avec historique Undo/Redo (`src/ui/controller.py`).
 - [x] Viewport 3D interactif `Viser` pour visualiser physique, templates simples, gizmos IK/FK, CoM, collisions et cadrages Ren'Py (`main.py --mode ui`).
-- [ ] `rule_compiler` deterministe et `llm_compiler` unifie (API externe OpenAI-compatible et Gemini) avec validation JSON stricte par `core3d`.
+- [x] `rule_compiler` deterministe et `llm_compiler` unifie (API externe OpenAI-compatible et Gemini) avec validation JSON stricte par `core3d`.
+
+## Jalon 6 - Studio Frontend Web (FastAPI + React + Three.js)
+- [x] Etape 1 : Backend `IntentCompiler` (`src/ai/intent/`) et `SettingsStore` securise `.env` / `config.yaml` (`src/api/settings_store.py`).
+- [ ] Etape 2 : API REST FastAPI et flux WebSocket 3D (`src/api/`).
+- [ ] Etape 3 : Frontend React IDE (menu projet, arborescence personnages, chat, parametres API & styles).
+- [ ] Etape 4 : Viewport 3D Three.js interactif (`TransformControls`) et service unifie sur `main.py --mode ui`.

@@ -12,6 +12,7 @@ import trimesh
 from numpy.typing import ArrayLike, NDArray
 from scipy.spatial.transform import Rotation
 
+from src.ai.intent.base import expand_pose_preset, validate_and_sanitize_batch
 from src.core3d import (
     IK_SOLVERS,
     IKConfig,
@@ -32,6 +33,7 @@ from src.schemas import (
     CameraSpec,
     FramingPreset,
     HeuristicReport,
+    KinematicCommandBatch,
     MorphologicalParams,
     SolveReport,
 )
@@ -460,6 +462,69 @@ class PhysicsSandboxController:
         self._solve_enabled_effectors()
         self._run_active_heuristics()
         return self.build_snapshot()
+
+    def apply_command_batch(
+        self, batch: KinematicCommandBatch
+    ) -> tuple[ViewportSnapshot, list[str]]:
+        """Valide et applique un lot de commandes cinematiques en un seul point Undo."""
+        sanitized, warnings = validate_and_sanitize_batch(batch, self.graph)
+        self._push_undo()
+
+        for cmd in sanitized.commands:
+            if cmd.action == "apply_pose_preset" and cmd.preset_name is not None:
+                if cmd.preset_name == "neutral":
+                    self.graph.reset_pose()
+                    self.last_solve_report = None
+                    self._init_default_effectors()
+                else:
+                    expanded = expand_pose_preset(
+                        cmd.preset_name,
+                        self.morphology.height_m,
+                        cmd.instance_id,
+                    )
+                    for sub_cmd in expanded:
+                        if sub_cmd.node_id is None or sub_cmd.target_position is None:
+                            continue
+                        if sub_cmd.node_id in self.effectors:
+                            eff = self.effectors[sub_cmd.node_id]
+                            eff.enabled = True
+                            eff.target_position = sub_cmd.target_position
+                            if sub_cmd.action == "set_look_at":
+                                eff.kind = "look_at"
+
+            elif cmd.action in ("set_ik_target", "set_look_at"):
+                if cmd.node_id is None or cmd.target_position is None:
+                    continue
+                if cmd.node_id in self.effectors:
+                    eff = self.effectors[cmd.node_id]
+                    eff.enabled = True
+                    eff.target_position = cmd.target_position
+                    eff.kind = "look_at" if cmd.action == "set_look_at" else "position"
+                else:
+                    self.effectors[cmd.node_id] = EffectorState(
+                        node_id=cmd.node_id,
+                        kind="look_at" if cmd.action == "set_look_at" else "position",
+                        enabled=True,
+                        target_position=cmd.target_position,
+                    )
+
+            elif cmd.action == "set_fk_rotation":
+                if cmd.node_id is None or cmd.target_rotation_xyzw is None:
+                    continue
+                self.graph.set_joint_rotation(
+                    cmd.node_id,
+                    cmd.target_rotation_xyzw,
+                    clamp=True,
+                )
+
+            elif cmd.action == "attach_socket" and cmd.socket_id is not None:
+                if self._has_socket(cmd.socket_id):
+                    self.attach_prop_enabled = True
+                    self.attached_prop = KinematicGraph(build_rig("prop_rigid", "sandbox_prop"))
+
+        self._solve_enabled_effectors()
+        self._run_active_heuristics()
+        return self.build_snapshot(), warnings
 
     def undo(self) -> ViewportSnapshot:
         """Annule la derniere manipulation pose/effecteur."""
