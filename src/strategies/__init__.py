@@ -4,10 +4,12 @@ from collections.abc import Callable
 from typing import Any
 
 from src.strategies.project_init import run_init, run_status
+from src.strategies.ui_sandbox import run_ui
 
 STRATEGIES: dict[str, Callable[..., Any]] = {
     "init": run_init,
     "status": run_status,
+    "ui": run_ui,
 }
 
-__all__ = ["STRATEGIES", "run_init", "run_status"]
+__all__ = ["STRATEGIES", "run_init", "run_status", "run_ui"]

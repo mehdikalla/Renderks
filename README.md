@@ -25,6 +25,16 @@ Pour verifier le noyau et executer les tests rapides hors GPU :
 pytest
 ```
 
+Pour lancer le viewport 3D interactif (visualisation des templates simples, solveurs IK, bornes articulaires, gravite/sol, CoM et collisions) :
+
+```bash
+.venv/bin/python main.py --mode ui
+# ou via le lanceur :
+./scripts/run.sh --ui --template humanoid_anime
+```
+
+Puis ouvrir `http://localhost:8080` dans le navigateur.
+
 ## Execution GPU sur Vast.ai
 
 1. Louer une instance equipee d'une image **PyTorch** (CUDA pre-installe) avec au moins 30 Go de disque pour les poids SDXL / ControlNet / IP-Adapter.

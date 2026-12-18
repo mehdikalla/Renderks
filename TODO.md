@@ -35,6 +35,6 @@ Suivi d'avancement des jalons du pipeline hybride **3D deterministe -> Rendu art
 - [ ] Validation bout-en-bout sur instance GPU Vast.ai.
 
 ## Jalon 5 - Interface 3D Viser et compilateur d'intention par API externe (`src/ui`, `src/ai/intent`)
-- [ ] `SceneController` decouple avec historique Undo/Redo.
-- [ ] Viewport 3D interactif `Viser` (gizmos IK/FK, sockets, presets de cadrage, galerie de concepts, apercu des passes et du rendu).
+- [x] `PhysicsSandboxController` decouple avec historique Undo/Redo (`src/ui/controller.py`).
+- [x] Viewport 3D interactif `Viser` pour visualiser physique, templates simples, gizmos IK/FK, CoM, collisions et cadrages Ren'Py (`main.py --mode ui`).
 - [ ] `rule_compiler` deterministe et `llm_compiler` unifie (API externe OpenAI-compatible et Gemini) avec validation JSON stricte par `core3d`.

@@ -16,7 +16,6 @@ _UNIMPLEMENTED_MILESTONES: dict[str, str] = {
     "pose": "Jalon 2/5 (solveur IK, heuristiques et manipulation de scene)",
     "render": "Jalon 3/4 (rendu des passes 3D, pipeline IA et export Ren'Py)",
     "batch": "Jalon 4 (re-rendu batch des scenes obsoletes)",
-    "ui": "Jalon 5 (interface 3D Viser et compilateur d'intention)",
 }
 
 
@@ -62,6 +61,19 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         default=False,
         help="Autorise l'ecrasement d'un projet existant lors de l'initialisation",
+    )
+    parser.add_argument(
+        "--template",
+        type=str,
+        default="humanoid_anime",
+        choices=[
+            "humanoid_anime",
+            "humanoid_realistic",
+            "prop_articulated",
+            "prop_rigid",
+            "decor_stage",
+        ],
+        help="Template de rig charge par defaut en mode --ui",
     )
 
     # Surcharges explicites de config.yaml (n'ecrasent que si fournies en CLI)
@@ -162,6 +174,10 @@ def main(argv: list[str] | None = None) -> int:
             log_error("L'argument --project (ou active_project) est requis pour le mode 'status'.")
             return 1
         STRATEGIES["status"](config=config, project_id=project_id)
+        return 0
+
+    if args.mode == "ui":
+        STRATEGIES["ui"](config=config, template_id=args.template)
         return 0
 
     milestone = _UNIMPLEMENTED_MILESTONES.get(args.mode, "un jalon ulterieur")
