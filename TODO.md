@@ -9,10 +9,10 @@ Suivi d'avancement des jalons du pipeline hybride **3D deterministe -> Rendu art
 - [x] Creation de l'environnement virtuel local `.venv` et validation des imports de base.
 
 ## Jalon 1 - Socle projet, schemas Pydantic et persistance (`src/schemas`, `src/project`, `src/utils`, `main.py`)
-- [ ] Implementation des schemas Pydantic v2 (`config`, `project`, `entity`, `kinematics`, `scene`, `contracts`).
-- [ ] Implementation de `ProjectManager`, `EntityRegistry`, `SceneStore` et du calcul SHA-256 (`hashing.py`) pour le dirty tracking.
-- [ ] Implementation des utilitaires (`seed`, `logging_utils`, `memory_profiler`, `io_utils`) et du point d'entree `main.py` avec imports PyTorch paresseux et `--fast_dev_run`.
-- [ ] Tests unitaires `test_project_hashing.py`.
+- [x] Implementation des schemas Pydantic v2 (`config`, `project`, `entity`, `kinematics`, `scene`, `contracts`).
+- [x] Implementation de `ProjectManager`, `EntityRegistry`, `SceneStore` et du calcul SHA-256 (`hashing.py`) pour le dirty tracking.
+- [x] Implementation des utilitaires (`seed`, `logging_utils`, `memory_profiler`, `io_utils`) et du point d'entree `main.py` avec imports PyTorch paresseux et `--fast_dev_run`.
+- [x] Tests unitaires `test_project_hashing.py`.
 
 ## Jalon 2 - Noyau 3D deterministe (`src/core3d`)
 - [ ] Mathematiques SE(3), quaternions `(x, y, z, w)`, decomposition Swing-Twist et projection camera pin-hole.
