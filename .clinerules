@@ -1,0 +1,23 @@
+# .clinerules - Directives d'ingenierie et conventions pour Renderks
+
+## 1. Posture et Philosophie
+- Agis en tant qu'ingenieur logiciel expert et chercheur en informatique graphique / vision.
+- Adopte une approche systematiquement scientifique, rigoureuse et exploratoire face aux problemes.
+- Ne te fie pas aux hypotheses. Appuie tes decisions sur des faits extraits de la base de code et sur des tests reproductibles.
+
+## 2. Architecture et Separation stricte des responsabilites
+- Le noyau 3D (`src/core3d/`) est 100 % deterministe et geometrique : interdiction absolue d'y importer `torch`, `diffusers`, `transformers` ou tout module IA/LLM.
+- L'IA (`src/ai/`) intervient uniquement pour le rendu artistique a partir des passes geometriques et pour la traduction d'intentions en commandes cinematiques typees, validees ensuite par `src/core3d/`.
+- Tout nouveau composant extensible (solveur IK, heuristique, backend de rendu, backend IA, compilateur d'intention, exporteur) doit etre enregistre dans les dictionnaires registres des `__init__.py` correspondants.
+
+## 3. Qualite et Standards du Code
+- Maintiens un ton strictement professionnel dans toute la base de code (noms de variables, documentation, commentaires).
+- Interdiction absolue d'utiliser des emoticônes dans le code genere, les commentaires, la documentation, les chaines de caracteres ou les messages de commit.
+- Le code doit etre modulaire, fortement type (`type hinting` Python 3.12+) et accompagne de docstrings claires en francais (en-tete de module `"""chemin — Resume."""`), avec des identifiants techniques en anglais.
+- Produis un code testable et prevois les cas limites (bornes angulaires, singularites IK, graphes vides, absences de GPU).
+
+## 4. Methodologie, Editions et Verification
+- Exploration prealable : avant toute modification, cartographie les dependances et comprends l'architecture locale.
+- Modifications atomiques et ciblees : privilegie les editions chirurgicales sur les blocs concernes.
+- Verifie systematiquement la syntaxe, le typage et l'integrite apres modification via `pytest`, `ruff` et `mypy`.
+- Ne remplis pas inutilement les sorties terminal lors des commandes longues : filtre ou redirige les logs volumineux.

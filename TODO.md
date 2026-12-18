@@ -1,0 +1,40 @@
+# Plan d'implementation Renderks (TODO)
+
+Suivi d'avancement des jalons du pipeline hybride **3D deterministe -> Rendu artistique IA -> Export 2D Ren'Py**.
+
+## Jalon 0 - Initialisation Git et socle de configuration
+- [x] Initialisation du depot Git local (`main`) et liaison vers `mehdikalla/Renderks`.
+- [x] Mise en place de `.clinerules`, `.gitignore`, `config.yaml`, `requirements.txt`, `requirements-ai.txt` et `env.yml`.
+- [x] Mise en place des scripts lanceurs `scripts/run.sh` et `scripts/setup_vastai.sh`.
+- [x] Creation de l'environnement virtuel local `.venv` et validation des imports de base.
+
+## Jalon 1 - Socle projet, schemas Pydantic et persistance (`src/schemas`, `src/project`, `src/utils`, `main.py`)
+- [ ] Implementation des schemas Pydantic v2 (`config`, `project`, `entity`, `kinematics`, `scene`, `contracts`).
+- [ ] Implementation de `ProjectManager`, `EntityRegistry`, `SceneStore` et du calcul SHA-256 (`hashing.py`) pour le dirty tracking.
+- [ ] Implementation des utilitaires (`seed`, `logging_utils`, `memory_profiler`, `io_utils`) et du point d'entree `main.py` avec imports PyTorch paresseux et `--fast_dev_run`.
+- [ ] Tests unitaires `test_project_hashing.py`.
+
+## Jalon 2 - Noyau 3D deterministe (`src/core3d`)
+- [ ] Mathematiques SE(3), quaternions `(x, y, z, w)`, decomposition Swing-Twist et projection camera pin-hole.
+- [ ] Graphe cinematique DAG, detection de cycles, articulations typees, sockets et cinematique directe (FK).
+- [ ] Constructeur procedural (`RigBuilder`) et templates (`humanoid_anime`, `humanoid_realistic`, `prop_rigid`, `prop_articulated`, `decor_stage`) incluant le preset tenue `none` (proxy anatomique nu) et les reperes faciaux en relief.
+- [ ] Solveurs IK contraints (`dls` avec projection nullspace, `fabrik`, `ccd`).
+- [ ] Heuristiques physiques et de cadrage (`grounding`, `balance`, `collision`, `framing`).
+- [ ] Tests unitaires `test_core3d_dag.py`, `test_core3d_ik.py`, `test_heuristics.py`.
+
+## Jalon 3 - Moteur de rendu des passes, backend mock et export Ren'Py (`src/renderer`, `src/exporter`)
+- [ ] Backend `moderngl` offscreen (EGL/OSMesa) + shaders GLSL (`depth`, `normal`, `segmentation` sans anti-aliasing, `alpha`, `crease`) + `openpose_pass`.
+- [ ] Backend `mock_backend` pour execution complete sans GPU en `--fast_dev_run` et CI.
+- [ ] Exporteur Ren'Py (`RenPyExporter`, `AnchorAligner`, templates Jinja2 `characters.rpy.j2` et `images.rpy.j2`) pour sprites complets alignes.
+- [ ] Tests `test_renderer_passes.py`, `test_renpy_exporter.py` et `test_e2e_mock_pipeline.py`.
+
+## Jalon 4 - Pipeline IA artistique et workflows de production (`src/ai/backends`, `src/ai/postprocess`, `src/strategies`)
+- [ ] Backend `diffusers_sdxl` (Multi-ControlNet Depth/Normal/OpenPose, IP-Adapter Style + Identity, LoRA) et `regional_prompt` pilote par la passe `segmentation`.
+- [ ] Detourage hybride `trimap_cutout` guide par la passe `alpha` 3D.
+- [ ] Strategies completes : `project_init`, `entity_concept` (panel de variations puis validation), `pose_scene`, `render_export`, `batch_rerender`.
+- [ ] Validation bout-en-bout sur instance GPU Vast.ai.
+
+## Jalon 5 - Interface 3D Viser et compilateur d'intention par API externe (`src/ui`, `src/ai/intent`)
+- [ ] `SceneController` decouple avec historique Undo/Redo.
+- [ ] Viewport 3D interactif `Viser` (gizmos IK/FK, sockets, presets de cadrage, galerie de concepts, apercu des passes et du rendu).
+- [ ] `rule_compiler` deterministe et `llm_compiler` unifie (API externe OpenAI-compatible et Gemini) avec validation JSON stricte par `core3d`.

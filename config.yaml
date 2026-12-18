@@ -1,0 +1,66 @@
+# ==============================================================================
+# Fichier de configuration principal de Renderks (config.yaml)
+# ==============================================================================
+
+# --- 1. Parametres generaux et execution ---
+seed: 42                        # Graine aleatoire pour la reproductibilite
+fast_dev_run: false             # Mode test rapide CPU (active mock_backend et resolutions reduites)
+device: "auto"                  # Peripherique cible : 'auto', 'cuda' ou 'cpu'
+profiler: false                 # Active le profilage memoire RAM/VRAM dans runs/
+
+# --- 2. Chemins et projet ---
+projects_dir: "./projects"      # Dossier racine des projets utilisateurs
+runs_dir: "./runs"              # Dossier racine des journaux et metriques d'execution
+active_project: null            # Slug du projet actif par defaut (surchargeable via CLI)
+
+# --- 3. Noyau 3D, cinematique et heuristiques ---
+ik_solver: "dls"                # Solveur IK par defaut : 'dls', 'fabrik', 'ccd'
+ik_damping: 0.05                # Facteur d'amortissement Levenberg-Marquardt (DLS)
+ik_max_iters: 40                # Nombre maximal d'iterations du solveur IK
+ik_nullspace_gain: 0.15         # Gain de rappel vers la pose anatomique de repos
+grounding_enabled: true         # Contact deterministe des pieds/bases au sol (y = 0)
+balance_enabled: true           # Verification de stabilite du centre de masse
+collision_enabled: true         # Evitement d'auto-collision capsule-capsule
+collision_margin_m: 0.012       # Marge de degagement minimale entre capsules (metres)
+
+# --- 4. Moteur de rendu des passes 3D ---
+render_backend: "moderngl"      # Backend de rendu des passes geometriques
+headless_backend: "auto"        # Contexte OpenGL sans ecran : 'auto', 'egl', 'osmesa'
+render_width: 1024              # Largeur des passes de conditionnement (pixels)
+render_height: 1024             # Hauteur des passes de conditionnement (pixels)
+passes:
+  - "depth"
+  - "normal"
+  - "segmentation"
+  - "alpha"
+  - "openpose"
+
+# --- 5. Pipeline IA artistique (Local / Vast.ai) ---
+ai_backend: "diffusers_sdxl"    # Backend artistique : 'diffusers_sdxl', 'mock'
+base_model_id: "stabilityai/stable-diffusion-xl-base-1.0"
+dtype: "float16"                # Precision d'inference GPU : 'float16', 'bfloat16', 'float32'
+cpu_offload: true               # Dechargement CPU pour GPU a VRAM contrainte
+num_inference_steps: 28         # Nombre d'etapes de debruitage
+guidance_scale: 6.5             # Echelle CFG par defaut
+cutout_mode: "trimap_matting"   # Mode de detourage : 'trimap_matting' ou 'alpha_3d_strict'
+trimap_erode_px: 4              # Erosion interieure pour le premier plan certain (pixels)
+trimap_dilate_px: 12            # Dilatation exterieure pour la bande inconnue (pixels)
+
+# --- 6. Compilateur d'intention 3D (API externe) ---
+intent_compiler: "rule"         # Strategie par defaut : 'rule' (offline) ou 'llm' (API externe)
+llm_provider: "openai"          # Fournisseur API externe : 'openai' (ou compatible) ou 'gemini'
+llm_model: "gpt-4o-mini"        # Modele utilise lorsque llm_provider == 'openai'
+llm_base_url: null              # URL de base personnalisee pour endpoint compatible OpenAI
+gemini_model: "gemini-2.5-flash" # Modele utilise lorsque llm_provider == 'gemini'
+api_timeout_s: 30.0             # Delai d'attente maximal pour l'appel API externe (secondes)
+
+# --- 7. Export Ren'Py ---
+canvas_width: 1920              # Largeur cible du projet Ren'Py (pixels)
+canvas_height: 1080             # Hauteur cible du projet Ren'Py (pixels)
+image_format: "webp"            # Format des sprites exportes : 'webp' ou 'png'
+pixels_per_meter: 520.0         # Echelle physique constante entre entites
+anchor_alignment: "bottom_center" # Alignement d'ancre pour eviter le jitter entre expressions
+
+# --- 8. Interface 3D (Viser) ---
+ui_host: "0.0.0.0"              # Adresse d'ecoute du serveur Viser (compatible tunnel SSH Vast.ai)
+ui_port: 8080                   # Port HTTP/WebSocket du viewport Viser

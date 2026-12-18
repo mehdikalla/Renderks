@@ -1,0 +1,43 @@
+# Environnements virtuels Python
+.venv/
+venv/
+dl_env/
+env/
+
+# Espaces de travail utilisateurs et sorties d'execution
+projects/*
+runs/*
+old_runs/
+old_logs/
+
+# Conserver la structure des dossiers dans Git
+!projects/.gitkeep
+!runs/.gitkeep
+
+# Poids et checkpoints lourds (ne jamais versionner)
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.bin
+*.onnx
+
+# Artefacts Ren'Py compiles
+*.rpyc
+*.rpa
+*.rpymc
+
+# Caches Python et outils d'analyse
+__pycache__/
+*/__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Configuration locale et secrets
+.vscode/
+.env
+.env.*
+*.slurm
