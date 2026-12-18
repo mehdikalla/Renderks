@@ -1,0 +1,442 @@
+"""src/core3d/procedural/templates/humanoid.py — Archetypes proceduraux humanoides."""
+
+from __future__ import annotations
+
+import math
+
+from src.schemas.entity import MorphologicalParams
+from src.schemas.kinematics import (
+    BalanceHeuristicConfig,
+    CollisionHeuristicConfig,
+    GroundingHeuristicConfig,
+    HeuristicsConfig,
+    JointSpec,
+    KinematicGraphSchema,
+    KinematicNodeSchema,
+    ProxyGeometrySpec,
+    SocketSpec,
+)
+
+
+def _build_humanoid_rig(
+    graph_id: str,
+    morphology: MorphologicalParams,
+    style_variant: str,
+) -> KinematicGraphSchema:
+    h = morphology.height_m
+    head_h = min(0.24 * h, max(0.09 * h, h / morphology.head_to_body_ratio))
+    if style_variant == "realistic":
+        head_w = head_h * 0.70
+        head_d = head_h * 0.84
+        hand_scale = h / 1.72
+    else:
+        head_w = head_h * 0.82
+        head_d = head_h * 0.88
+        hand_scale = h / 1.68
+
+    ankle_h = 0.045 * h
+    shin_len = 0.240 * h
+    thigh_len = 0.245 * h
+    pelvis_y = ankle_h + shin_len + thigh_len  # 0.530 * h -> pieds exactement a y = 0.0
+
+    neck_len = 0.035 * h
+    torso_len = max(0.18 * h, h - pelvis_y - head_h - neck_len)
+    spine_lower_len = 0.38 * torso_len
+    chest_len = 0.62 * torso_len
+
+    shoulder_half = 0.5 * morphology.shoulder_width_ratio * h
+    hip_half = 0.5 * morphology.hip_width_ratio * h
+    upper_arm_len = 0.165 * h
+    forearm_len = 0.145 * h
+
+    nodes: list[KinematicNodeSchema] = [
+        KinematicNodeSchema(
+            node_id="pelvis",
+            parent_id=None,
+            semantic_tag="torso.pelvis",
+            joint=JointSpec(type="FREE", rest_translation=(0.0, pelvis_y, 0.0)),
+            proxy_geometry=ProxyGeometrySpec(
+                kind="tapered_capsule",
+                params={
+                    "length": spine_lower_len * 0.9,
+                    "radius_start": hip_half * 0.72,
+                    "radius_end": hip_half * 0.68,
+                    "direction": [0.0, 1.0, 0.0],
+                },
+            ),
+            mass_kg=11.0,
+            sockets=[
+                SocketSpec(
+                    socket_id="back_holster",
+                    allowed_categories=["prop"],
+                    local_translation=(0.0, 0.08 * h, -0.10 * h),
+                )
+            ],
+        ),
+        KinematicNodeSchema(
+            node_id="spine_lower",
+            parent_id="pelvis",
+            semantic_tag="torso.abdomen",
+            joint=JointSpec(
+                type="BALL_SOCKET",
+                rest_translation=(0.0, spine_lower_len, 0.0),
+                twist_axis=(0.0, 1.0, 0.0),
+                twist_bounds_rad=(-0.55, 0.55),
+                swing_cone_rad=(0.55, 0.50),
+            ),
+            proxy_geometry=ProxyGeometrySpec(
+                kind="tapered_capsule",
+                params={
+                    "length": chest_len * 0.45,
+                    "radius_start": hip_half * 0.66,
+                    "radius_end": shoulder_half * 0.58,
+                    "direction": [0.0, 1.0, 0.0],
+                },
+            ),
+            mass_kg=9.0,
+        ),
+        KinematicNodeSchema(
+            node_id="chest",
+            parent_id="spine_lower",
+            semantic_tag="torso.chest",
+            joint=JointSpec(
+                type="BALL_SOCKET",
+                rest_translation=(0.0, chest_len * 0.45, 0.0),
+                twist_axis=(0.0, 1.0, 0.0),
+                twist_bounds_rad=(-0.60, 0.60),
+                swing_cone_rad=(0.55, 0.50),
+            ),
+            proxy_geometry=ProxyGeometrySpec(
+                kind="tapered_capsule",
+                params={
+                    "length": chest_len * 0.55,
+                    "radius_start": shoulder_half * 0.58,
+                    "radius_end": shoulder_half * 0.66,
+                    "direction": [0.0, 1.0, 0.0],
+                },
+            ),
+            mass_kg=12.0,
+        ),
+        KinematicNodeSchema(
+            node_id="neck",
+            parent_id="chest",
+            semantic_tag="head.neck",
+            joint=JointSpec(
+                type="BALL_SOCKET",
+                rest_translation=(0.0, chest_len * 0.55, 0.0),
+                twist_axis=(0.0, 1.0, 0.0),
+                twist_bounds_rad=(-0.75, 0.75),
+                swing_cone_rad=(0.50, 0.50),
+            ),
+            proxy_geometry=ProxyGeometrySpec(
+                kind="tapered_capsule",
+                params={
+                    "length": neck_len,
+                    "radius_start": 0.032 * h,
+                    "radius_end": 0.028 * h,
+                    "direction": [0.0, 1.0, 0.0],
+                },
+            ),
+            mass_kg=1.2,
+        ),
+        KinematicNodeSchema(
+            node_id="head",
+            parent_id="neck",
+            semantic_tag="head.face",
+            joint=JointSpec(
+                type="BALL_SOCKET",
+                rest_translation=(0.0, neck_len, 0.0),
+                twist_axis=(0.0, 1.0, 0.0),
+                twist_bounds_rad=(-1.10, 1.10),
+                swing_cone_rad=(0.75, 0.70),
+            ),
+            proxy_geometry=ProxyGeometrySpec(
+                kind="head_landmarks",
+                params={
+                    "head_height": head_h,
+                    "head_width": head_w,
+                    "head_depth": head_d,
+                },
+            ),
+            mass_kg=4.2,
+            sockets=[
+                SocketSpec(
+                    socket_id="head_top",
+                    allowed_categories=["prop"],
+                    local_translation=(0.0, head_h, 0.0),
+                )
+            ],
+        ),
+    ]
+
+    # Bras gauche (+X) et droit (-X) en A-pose legere (16 degres) pour degagement anatomique
+    a_pose_rad = math.radians(16.0)
+    for side, x_sign in (("r", -1.0), ("l", 1.0)):
+        half_ang = 0.5 * x_sign * a_pose_rad
+        shoulder_rest_quat = (0.0, 0.0, math.sin(half_ang), math.cos(half_ang))
+        nodes.extend(
+            [
+                KinematicNodeSchema(
+                    node_id=f"shoulder_{side}",
+                    parent_id="chest",
+                    semantic_tag=f"arm_{side}.upper",
+                    joint=JointSpec(
+                        type="BALL_SOCKET",
+                        rest_translation=(x_sign * shoulder_half, chest_len * 0.48, 0.0),
+                        rest_rotation_xyzw=shoulder_rest_quat,
+                        twist_axis=(0.0, -1.0, 0.0),
+                        twist_bounds_rad=(-1.40, 1.40),
+                        swing_cone_rad=(2.40, 2.20),
+                    ),
+                    proxy_geometry=ProxyGeometrySpec(
+                        kind="tapered_capsule",
+                        params={
+                            "length": upper_arm_len,
+                            "radius_start": 0.028 * h,
+                            "radius_end": 0.023 * h,
+                            "direction": [0.0, -1.0, 0.0],
+                        },
+                    ),
+                    mass_kg=1.8,
+                ),
+                KinematicNodeSchema(
+                    node_id=f"elbow_{side}",
+                    parent_id=f"shoulder_{side}",
+                    semantic_tag=f"arm_{side}.forearm",
+                    # En repere main droite Y-up +Z-front, rotation positive autour de -X
+                    # flechit l'avant-bras vers +Z (jamais d'hyperextension en arriere)
+                    joint=JointSpec(
+                        type="REVOLUTE",
+                        rest_translation=(0.0, -upper_arm_len, 0.0),
+                        axis=(-1.0, 0.0, 0.0),
+                        angle_bounds_rad=(0.0, 2.55),
+                    ),
+                    proxy_geometry=ProxyGeometrySpec(
+                        kind="tapered_capsule",
+                        params={
+                            "length": forearm_len,
+                            "radius_start": 0.023 * h,
+                            "radius_end": 0.017 * h,
+                            "direction": [0.0, -1.0, 0.0],
+                        },
+                    ),
+                    mass_kg=1.2,
+                ),
+                KinematicNodeSchema(
+                    node_id=f"hand_{side}",
+                    parent_id=f"elbow_{side}",
+                    semantic_tag=f"arm_{side}.hand",
+                    joint=JointSpec(
+                        type="UNIVERSAL",
+                        rest_translation=(0.0, -forearm_len, 0.0),
+                        axis=(1.0, 0.0, 0.0),
+                        twist_axis=(0.0, 0.0, 1.0),
+                        axis_1_bounds_rad=(-1.15, 1.15),
+                        axis_2_bounds_rad=(-0.60, 0.60),
+                    ),
+                    proxy_geometry=ProxyGeometrySpec(
+                        kind="hand_mitten",
+                        params={"scale": hand_scale, "side": side},
+                    ),
+                    mass_kg=0.45,
+                    sockets=[
+                        SocketSpec(
+                            socket_id=f"hand_{side}_grip",
+                            allowed_categories=["prop"],
+                            local_translation=(0.0, -0.05 * hand_scale, 0.02 * hand_scale),
+                        )
+                    ],
+                ),
+            ]
+        )
+
+    # Jambes gauche (+X) et droite (-X)
+    for side, x_sign in (("r", -1.0), ("l", 1.0)):
+        nodes.extend(
+            [
+                KinematicNodeSchema(
+                    node_id=f"hip_{side}",
+                    parent_id="pelvis",
+                    semantic_tag=f"leg_{side}.thigh",
+                    joint=JointSpec(
+                        type="BALL_SOCKET",
+                        rest_translation=(x_sign * hip_half, 0.0, 0.0),
+                        twist_axis=(0.0, -1.0, 0.0),
+                        twist_bounds_rad=(-0.80, 0.80),
+                        swing_cone_rad=(1.90, 1.40),
+                    ),
+                    proxy_geometry=ProxyGeometrySpec(
+                        kind="tapered_capsule",
+                        params={
+                            "length": thigh_len,
+                            "radius_start": 0.048 * h,
+                            "radius_end": 0.034 * h,
+                            "direction": [0.0, -1.0, 0.0],
+                        },
+                    ),
+                    mass_kg=6.5,
+                ),
+                KinematicNodeSchema(
+                    node_id=f"knee_{side}",
+                    parent_id=f"hip_{side}",
+                    semantic_tag=f"leg_{side}.shin",
+                    # Rotation positive autour de +X flechit le tibia vers -Z (arriere)
+                    joint=JointSpec(
+                        type="REVOLUTE",
+                        rest_translation=(0.0, -thigh_len, 0.0),
+                        axis=(1.0, 0.0, 0.0),
+                        angle_bounds_rad=(0.0, 2.50),
+                    ),
+                    proxy_geometry=ProxyGeometrySpec(
+                        kind="tapered_capsule",
+                        params={
+                            "length": shin_len,
+                            "radius_start": 0.034 * h,
+                            "radius_end": 0.024 * h,
+                            "direction": [0.0, -1.0, 0.0],
+                        },
+                    ),
+                    mass_kg=3.5,
+                ),
+                KinematicNodeSchema(
+                    node_id=f"ankle_{side}",
+                    parent_id=f"knee_{side}",
+                    semantic_tag=f"leg_{side}.foot",
+                    joint=JointSpec(
+                        type="UNIVERSAL",
+                        rest_translation=(0.0, -shin_len, 0.0),
+                        axis=(1.0, 0.0, 0.0),
+                        twist_axis=(0.0, 0.0, 1.0),
+                        axis_1_bounds_rad=(-0.75, 0.85),
+                        axis_2_bounds_rad=(-0.45, 0.45),
+                    ),
+                    proxy_geometry=ProxyGeometrySpec(
+                        kind="box",
+                        params={
+                            "extents": [0.052 * h, ankle_h, 0.135 * h],
+                            "offset": [0.0, -0.5 * ankle_h, 0.035 * h],
+                        },
+                    ),
+                    mass_kg=0.9,
+                ),
+                KinematicNodeSchema(
+                    node_id=f"foot_{side}_sole",
+                    parent_id=f"ankle_{side}",
+                    semantic_tag=f"leg_{side}.sole",
+                    joint=JointSpec(type="FIXED", rest_translation=(0.0, -ankle_h, 0.0)),
+                    proxy_geometry=ProxyGeometrySpec(kind="none"),
+                    mass_kg=0.0,
+                ),
+            ]
+        )
+
+    # Volume de coiffure parametrable
+    if morphology.hair_volume_preset != "none":
+        hair_preset = morphology.hair_volume_preset
+        if hair_preset == "long_back":
+            hair_ext = [head_w * 1.18, head_h * 1.85, head_d * 0.55]
+            hair_off = [0.0, -head_h * 0.15, -head_d * 0.35]
+        elif hair_preset == "bob_short":
+            hair_ext = [head_w * 1.18, head_h * 1.05, head_d * 1.10]
+            hair_off = [0.0, head_h * 0.48, -head_d * 0.08]
+        else:
+            hair_ext = [head_w * 1.12, head_h * 0.82, head_d * 1.08]
+            hair_off = [0.0, head_h * 0.62, -head_d * 0.07]
+
+        nodes.append(
+            KinematicNodeSchema(
+                node_id="hair_volume",
+                parent_id="head",
+                semantic_tag="head.hair",
+                joint=JointSpec(type="FIXED"),
+                proxy_geometry=ProxyGeometrySpec(
+                    kind="box",
+                    params={"extents": hair_ext, "offset": hair_off},
+                ),
+                mass_kg=0.2,
+            )
+        )
+
+    # Enveloppe vestimentaire optionnelle ("none" = proxy anatomique nu sans couche extra)
+    outfit = morphology.outfit_silhouette_preset
+    if outfit in ("coat", "trench_coat"):
+        nodes.append(
+            KinematicNodeSchema(
+                node_id="outfit_coat_shell",
+                parent_id="pelvis",
+                semantic_tag="torso.coat",
+                joint=JointSpec(type="FIXED"),
+                proxy_geometry=ProxyGeometrySpec(
+                    kind="tapered_capsule",
+                    params={
+                        "length": thigh_len * 0.85,
+                        "radius_start": hip_half * 1.12,
+                        "radius_end": hip_half * 1.38,
+                        "direction": [0.0, -1.0, 0.0],
+                    },
+                ),
+                mass_kg=0.6,
+            )
+        )
+    elif outfit == "skirt":
+        nodes.append(
+            KinematicNodeSchema(
+                node_id="outfit_skirt_shell",
+                parent_id="pelvis",
+                semantic_tag="legs.skirt",
+                joint=JointSpec(type="FIXED"),
+                proxy_geometry=ProxyGeometrySpec(
+                    kind="tapered_capsule",
+                    params={
+                        "length": thigh_len * 0.68,
+                        "radius_start": hip_half * 1.08,
+                        "radius_end": hip_half * 1.45,
+                        "direction": [0.0, -1.0, 0.0],
+                    },
+                ),
+                mass_kg=0.3,
+            )
+        )
+
+    heuristics = HeuristicsConfig(
+        grounding=GroundingHeuristicConfig(
+            enabled=True,
+            floor_y=0.0,
+            contact_nodes=["foot_l_sole", "foot_r_sole"],
+        ),
+        balance=BalanceHeuristicConfig(
+            enabled=True,
+            max_com_offset_m=round(0.08 * (h / 1.68), 4),
+            mode="warn_and_project",
+        ),
+        collision=CollisionHeuristicConfig(
+            enabled=True,
+            margin_m=0.012,
+            ignore_adjacent_depth=2,
+        ),
+    )
+
+    return KinematicGraphSchema(
+        graph_id=graph_id,
+        root_node_id="pelvis",
+        nodes=nodes,
+        heuristics=heuristics,
+    )
+
+
+def build_humanoid_anime(
+    graph_id: str,
+    morphology: MorphologicalParams | None = None,
+) -> KinematicGraphSchema:
+    """Genere un rig humanoide anime deterministe avec bornes anatomiques et sockets."""
+    morph = morphology or MorphologicalParams(height_m=1.66, head_to_body_ratio=6.8)
+    return _build_humanoid_rig(graph_id=graph_id, morphology=morph, style_variant="anime")
+
+
+def build_humanoid_realistic(
+    graph_id: str,
+    morphology: MorphologicalParams | None = None,
+) -> KinematicGraphSchema:
+    """Genere un rig humanoide realiste (ratio 7.5 tetes par defaut)."""
+    morph = morphology or MorphologicalParams(height_m=1.75, head_to_body_ratio=7.5)
+    return _build_humanoid_rig(graph_id=graph_id, morphology=morph, style_variant="realistic")

@@ -15,12 +15,12 @@ Suivi d'avancement des jalons du pipeline hybride **3D deterministe -> Rendu art
 - [x] Tests unitaires `test_project_hashing.py`.
 
 ## Jalon 2 - Noyau 3D deterministe (`src/core3d`)
-- [ ] Mathematiques SE(3), quaternions `(x, y, z, w)`, decomposition Swing-Twist et projection camera pin-hole.
-- [ ] Graphe cinematique DAG, detection de cycles, articulations typees, sockets et cinematique directe (FK).
-- [ ] Constructeur procedural (`RigBuilder`) et templates (`humanoid_anime`, `humanoid_realistic`, `prop_rigid`, `prop_articulated`, `decor_stage`) incluant le preset tenue `none` (proxy anatomique nu) et les reperes faciaux en relief.
-- [ ] Solveurs IK contraints (`dls` avec projection nullspace, `fabrik`, `ccd`).
-- [ ] Heuristiques physiques et de cadrage (`grounding`, `balance`, `collision`, `framing`).
-- [ ] Tests unitaires `test_core3d_dag.py`, `test_core3d_ik.py`, `test_heuristics.py`.
+- [x] Mathematiques SE(3), quaternions `(x, y, z, w)`, decomposition Swing-Twist et projection camera pin-hole.
+- [x] Graphe cinematique DAG, detection de cycles, articulations typees, sockets et cinematique directe (FK).
+- [x] Constructeur procedural (`RigBuilder`) et templates (`humanoid_anime`, `humanoid_realistic`, `prop_rigid`, `prop_articulated`, `decor_stage`) incluant le preset tenue `none` (proxy anatomique nu) et les reperes faciaux en relief.
+- [x] Solveurs IK contraints (`dls` avec projection nullspace, `fabrik`, `ccd`).
+- [x] Heuristiques physiques et de cadrage (`grounding`, `balance`, `collision`, `framing`).
+- [x] Tests unitaires `test_core3d_dag.py`, `test_core3d_ik.py`, `test_heuristics.py`.
 
 ## Jalon 3 - Moteur de rendu des passes, backend mock et export Ren'Py (`src/renderer`, `src/exporter`)
 - [ ] Backend `moderngl` offscreen (EGL/OSMesa) + shaders GLSL (`depth`, `normal`, `segmentation` sans anti-aliasing, `alpha`, `crease`) + `openpose_pass`.
