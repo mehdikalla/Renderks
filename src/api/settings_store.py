@@ -19,6 +19,7 @@ from src.schemas import (
     ImageFormatType,
     IntentCompilerType,
     LLMProviderType,
+    SchedulerType,
     load_app_config,
 )
 from src.utils.io_utils import ensure_dir, read_yaml, write_yaml_atomic
@@ -75,6 +76,14 @@ class AppSettingsView(BaseModel):
     gemini_model: str
     api_timeout_s: float
     ai_backend: AIBackendType
+    base_model_id: str
+    vae_id: str | None
+    clip_skip: int
+    sdxl_scheduler: SchedulerType
+    enable_face_detailer: bool
+    hires_fix_enabled: bool
+    hires_fix_scale: float
+    hires_fix_denoise: float
     gemini_image_model: str
     fast_dev_run: bool
     cutout_mode: CutoutModeType
@@ -105,6 +114,14 @@ class AppSettingsUpdate(BaseModel):
     gemini_model: str | None = None
     api_timeout_s: float | None = Field(default=None, gt=0.0)
     ai_backend: AIBackendType | None = None
+    base_model_id: str | None = None
+    vae_id: str | None = None
+    clip_skip: int | None = Field(default=None, ge=1, le=4)
+    sdxl_scheduler: SchedulerType | None = None
+    enable_face_detailer: bool | None = None
+    hires_fix_enabled: bool | None = None
+    hires_fix_scale: float | None = Field(default=None, ge=1.0, le=2.0)
+    hires_fix_denoise: float | None = Field(default=None, ge=0.05, le=0.85)
     gemini_image_model: str | None = None
     fast_dev_run: bool | None = None
     cutout_mode: CutoutModeType | None = None
@@ -145,6 +162,14 @@ class SettingsStore:
         "gemini_model",
         "api_timeout_s",
         "ai_backend",
+        "base_model_id",
+        "vae_id",
+        "clip_skip",
+        "sdxl_scheduler",
+        "enable_face_detailer",
+        "hires_fix_enabled",
+        "hires_fix_scale",
+        "hires_fix_denoise",
         "gemini_image_model",
         "fast_dev_run",
         "cutout_mode",
@@ -310,6 +335,14 @@ class SettingsStore:
             gemini_model=cfg.gemini_model,
             api_timeout_s=cfg.api_timeout_s,
             ai_backend=cfg.ai_backend,
+            base_model_id=cfg.base_model_id,
+            vae_id=cfg.vae_id,
+            clip_skip=cfg.clip_skip,
+            sdxl_scheduler=cfg.sdxl_scheduler,
+            enable_face_detailer=cfg.enable_face_detailer,
+            hires_fix_enabled=cfg.hires_fix_enabled,
+            hires_fix_scale=cfg.hires_fix_scale,
+            hires_fix_denoise=cfg.hires_fix_denoise,
             gemini_image_model=cfg.gemini_image_model,
             fast_dev_run=cfg.fast_dev_run,
             cutout_mode=cfg.cutout_mode,
@@ -338,8 +371,11 @@ class SettingsStore:
             val = getattr(patch, field_name)
             if val is not None:
                 raw_yaml[field_name] = val
-            elif field_name == "llm_base_url" and "llm_base_url" in patch.model_fields_set:
-                raw_yaml["llm_base_url"] = None
+            elif (
+                field_name in ("llm_base_url", "vae_id")
+                and field_name in patch.model_fields_set
+            ):
+                raw_yaml[field_name] = None
 
         AppConfig.model_validate(raw_yaml)
         write_yaml_atomic(self.config_path, raw_yaml)

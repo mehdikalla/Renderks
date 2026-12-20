@@ -44,6 +44,8 @@ class CanonicalRefsSpec(BaseModel):
     primary_image: str | None = None
     face_crop_image: str | None = None
     ip_adapter_identity_weight: float = Field(default=0.75, ge=0.0, le=2.0)
+    identity_lora_path: str | None = None
+    identity_lora_weight: float = Field(default=0.80, ge=0.0, le=2.0)
 
 
 class EntityRigSpec(BaseModel):

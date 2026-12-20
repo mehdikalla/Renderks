@@ -121,6 +121,15 @@ class ValidateConceptRequest(BaseModel):
     variation_id: str = Field(min_length=1)
 
 
+class UpdateEntityLoraRequest(BaseModel):
+    """Mise a jour du LoRA d'identite associe a une entite."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    identity_lora_path: str | None = None
+    identity_lora_weight: float = Field(default=0.80, ge=0.0, le=2.0)
+
+
 class ConceptGenerationResponse(BaseModel):
     """Reponse apres generation du panel de variations de style d'une entite."""
 

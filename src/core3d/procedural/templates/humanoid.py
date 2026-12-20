@@ -29,10 +29,26 @@ def _build_humanoid_rig(
         head_w = head_h * 0.70
         head_d = head_h * 0.84
         hand_scale = h / 1.72
+        hip_curve = 1.18
+        waist_curve = 0.78
+        chest_curve = 0.90
+        chest_front = 0.014 * h
+    elif style_variant == "cartoon":
+        head_w = head_h * 0.86
+        head_d = head_h * 0.90
+        hand_scale = h / 1.55
+        hip_curve = 1.26
+        waist_curve = 0.70
+        chest_curve = 0.96
+        chest_front = 0.020 * h
     else:
         head_w = head_h * 0.82
         head_d = head_h * 0.88
         hand_scale = h / 1.68
+        hip_curve = 1.18
+        waist_curve = 0.78
+        chest_curve = 0.90
+        chest_front = 0.014 * h
 
     ankle_h = 0.045 * h
     shin_len = 0.240 * h
@@ -62,7 +78,7 @@ def _build_humanoid_rig(
                     "sections": 24,
                     "rings": [
                         [-0.035 * h, hip_half * 0.92, hip_half * 0.56, -0.008 * h],
-                        [0.015 * h, hip_half * 1.18, hip_half * 0.72, -0.010 * h],
+                        [0.015 * h, hip_half * hip_curve, hip_half * 0.74, -0.012 * h],
                         [spine_lower_len * 0.55, hip_half * 1.06, hip_half * 0.66, -0.003 * h],
                         [spine_lower_len * 1.02, hip_half * 0.88, hip_half * 0.58, 0.0],
                     ],
@@ -95,7 +111,7 @@ def _build_humanoid_rig(
                     "sections": 24,
                     "rings": [
                         [-0.01 * h, hip_half * 0.86, hip_half * 0.56, 0.0],
-                        [chest_len * 0.18, hip_half * 0.78, hip_half * 0.52, 0.004 * h],
+                        [chest_len * 0.18, hip_half * waist_curve, hip_half * 0.50, 0.004 * h],
                         [chest_len * 0.48, shoulder_half * 0.74, hip_half * 0.58, 0.006 * h],
                     ],
                 },
@@ -120,7 +136,12 @@ def _build_humanoid_rig(
                     "sections": 24,
                     "rings": [
                         [-0.01 * h, shoulder_half * 0.72, hip_half * 0.56, 0.005 * h],
-                        [chest_len * 0.22, shoulder_half * 0.90, hip_half * 0.70, 0.014 * h],
+                        [
+                            chest_len * 0.22,
+                            shoulder_half * chest_curve,
+                            hip_half * 0.72,
+                            chest_front,
+                        ],
                         [chest_len * 0.44, shoulder_half * 0.98, hip_half * 0.62, 0.006 * h],
                         [chest_len * 0.58, shoulder_half * 0.52, hip_half * 0.44, -0.002 * h],
                     ],
@@ -183,8 +204,8 @@ def _build_humanoid_rig(
         ),
     ]
 
-    # Bras gauche (+X) et droit (-X) en A-pose legere (16 degres) pour degagement anatomique
-    a_pose_rad = math.radians(16.0)
+    # Bras gauche (+X) et droit (-X) en A-pose legere pour degagement anatomique
+    a_pose_rad = math.radians(23.0 if style_variant == "cartoon" else 16.0)
     for side, x_sign in (("r", -1.0), ("l", 1.0)):
         half_ang = 0.5 * x_sign * a_pose_rad
         shoulder_rest_quat = (0.0, 0.0, math.sin(half_ang), math.cos(half_ang))
@@ -499,3 +520,17 @@ def build_humanoid_realistic(
     """Genere un rig humanoide realiste (ratio 7.5 tetes par defaut)."""
     morph = morphology or MorphologicalParams(height_m=1.75, head_to_body_ratio=7.5)
     return _build_humanoid_rig(graph_id=graph_id, morphology=morph, style_variant="realistic")
+
+
+def build_humanoid_cartoon(
+    graph_id: str,
+    morphology: MorphologicalParams | None = None,
+) -> KinematicGraphSchema:
+    """Genere un rig humanoide cartoon occidental expressif (ratio 6.0 tetes)."""
+    morph = morphology or MorphologicalParams(
+        height_m=1.64,
+        head_to_body_ratio=6.0,
+        shoulder_width_ratio=0.22,
+        hip_width_ratio=0.23,
+    )
+    return _build_humanoid_rig(graph_id=graph_id, morphology=morph, style_variant="cartoon")

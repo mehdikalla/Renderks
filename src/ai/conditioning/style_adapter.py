@@ -7,7 +7,7 @@ from pathlib import Path
 from src.project.registry import EntityRegistry
 from src.renderer.base import RenderMeshEntry
 from src.schemas.config import AppConfig, PassType
-from src.schemas.contracts import ConceptRequest, RenderRequest
+from src.schemas.contracts import ConceptRequest, LoraEntry, RenderRequest
 from src.schemas.entity import EntitySchema
 from src.schemas.project import ProjectSchema
 from src.schemas.scene import SceneStateSchema
@@ -72,6 +72,7 @@ def compose_render_request(
 
     identity_refs: list[str] = []
     identity_weights: list[float] = []
+    extra_loras: list[LoraEntry] = []
     for ent in entities_by_inst.values():
         ent_dir = registry.get_entity_dir(ent.entity_id)
         for rel_ref in (ent.canonical_refs.primary_image, ent.canonical_refs.face_crop_image):
@@ -80,6 +81,23 @@ def compose_render_request(
                 if candidate.is_file():
                     identity_refs.append(str(candidate))
                     identity_weights.append(ent.canonical_refs.ip_adapter_identity_weight)
+        if ent.canonical_refs.identity_lora_path:
+            raw_lora = ent.canonical_refs.identity_lora_path
+            cand_ent = ent_dir / raw_lora
+            cand_proj = project_dir / raw_lora
+            if cand_ent.is_file():
+                resolved_lora = str(cand_ent)
+            elif cand_proj.is_file():
+                resolved_lora = str(cand_proj)
+            else:
+                resolved_lora = raw_lora
+            extra_loras.append(
+                LoraEntry(
+                    path=resolved_lora,
+                    weight=ent.canonical_refs.identity_lora_weight,
+                    adapter_name=f"id_{ent.entity_id}",
+                )
+            )
 
     style_refs = [
         str(project_dir / rel)
@@ -121,6 +139,7 @@ def compose_render_request(
         pass_paths={k: str(v) for k, v in pass_paths.items()},
         lora_path=lora_full,
         lora_weight=project.global_style.lora_weight,
+        extra_loras=extra_loras,
         cutout_mode=scene.render_overrides.cutout_mode,
         trimap_erode_px=config.trimap_erode_px,
         trimap_dilate_px=config.trimap_dilate_px,

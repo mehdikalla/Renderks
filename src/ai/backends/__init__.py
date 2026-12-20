@@ -3,6 +3,7 @@
 from src.ai.backends.base import BaseArtisticPipeline
 from src.ai.backends.diffusers_sdxl import (
     DiffusersSDXLBackend,
+    blend_patch_with_feather,
     find_face_bbox_from_segmentation,
 )
 from src.ai.backends.gemini_image import GeminiImageBackend
@@ -31,6 +32,7 @@ __all__ = [
     "DiffusersSDXLBackend",
     "GeminiImageBackend",
     "MockArtisticBackend",
+    "blend_patch_with_feather",
     "find_face_bbox_from_segmentation",
     "make_ai_backend",
 ]

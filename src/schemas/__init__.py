@@ -14,6 +14,7 @@ from src.schemas.config import (
     LLMProviderType,
     PassType,
     RenderBackendType,
+    SchedulerType,
     load_app_config,
 )
 from src.schemas.contracts import (
@@ -25,6 +26,7 @@ from src.schemas.contracts import (
     HeuristicReport,
     KinematicCommand,
     KinematicCommandBatch,
+    LoraEntry,
     RenderPassMeta,
     RenderRequest,
     RenderResultMeta,
@@ -113,6 +115,7 @@ __all__ = [
     "KinematicGraphSchema",
     "KinematicNodeSchema",
     "LLMProviderType",
+    "LoraEntry",
     "MorphologicalParams",
     "PassType",
     "ProjectSchema",
@@ -127,6 +130,7 @@ __all__ = [
     "RenpyExportMeta",
     "RenpyTargetConfig",
     "SLUG_PATTERN",
+    "SchedulerType",
     "SceneEntityInstance",
     "SceneStateSchema",
     "SocketAttachment",

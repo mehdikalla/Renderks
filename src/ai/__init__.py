@@ -6,6 +6,7 @@ from src.ai.backends import (
     DiffusersSDXLBackend,
     GeminiImageBackend,
     MockArtisticBackend,
+    blend_patch_with_feather,
     find_face_bbox_from_segmentation,
     make_ai_backend,
 )
@@ -53,6 +54,7 @@ __all__ = [
     "RegionalMaskEntry",
     "RuleIntentCompiler",
     "apply_command_batch_to_scene",
+    "blend_patch_with_feather",
     "build_intent_context",
     "build_regional_conditioning_plan",
     "build_regional_prompts_map",

@@ -11,6 +11,7 @@ from src.core3d.graph.fk import compute_world_transforms
 from src.core3d.procedural.primitives import build_proxy_mesh
 from src.core3d.procedural.templates.humanoid import (
     build_humanoid_anime,
+    build_humanoid_cartoon,
     build_humanoid_realistic,
 )
 from src.core3d.procedural.templates.props import (
@@ -23,6 +24,7 @@ from src.schemas.kinematics import KinematicGraphSchema
 
 RIG_TEMPLATES: dict[str, Callable[..., KinematicGraphSchema]] = {
     "humanoid_anime": build_humanoid_anime,
+    "humanoid_cartoon": build_humanoid_cartoon,
     "humanoid_realistic": build_humanoid_realistic,
     "prop_rigid": build_prop_rigid,
     "prop_articulated": build_prop_articulated,

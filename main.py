@@ -119,6 +119,7 @@ def build_parser() -> argparse.ArgumentParser:
         default="humanoid_anime",
         choices=[
             "humanoid_anime",
+            "humanoid_cartoon",
             "humanoid_realistic",
             "prop_articulated",
             "prop_rigid",

@@ -15,6 +15,7 @@ RenderBackendType = Literal["moderngl"]
 HeadlessBackendType = Literal["auto", "egl", "osmesa"]
 AIBackendType = Literal["diffusers_sdxl", "gemini_image", "mock"]
 DTypeType = Literal["float16", "bfloat16", "float32"]
+SchedulerType = Literal["euler_a", "dpmpp_2m_karras"]
 CutoutModeType = Literal["trimap_matting", "alpha_3d_strict", "solid_bg_matting"]
 IntentCompilerType = Literal["rule", "llm"]
 LLMProviderType = Literal["openai", "gemini"]
@@ -62,6 +63,14 @@ class AppConfig(BaseModel):
     # --- 5. Pipeline IA artistique (Local / Vast.ai) ---
     ai_backend: AIBackendType = "diffusers_sdxl"
     base_model_id: str = "stabilityai/stable-diffusion-xl-base-1.0"
+    vae_id: str | None = "madebyollin/sdxl-vae-fp16-fix"
+    clip_skip: int = Field(default=2, ge=1, le=4)
+    sdxl_scheduler: SchedulerType = "euler_a"
+    hires_fix_enabled: bool = False
+    hires_fix_scale: float = Field(default=1.5, ge=1.0, le=2.0)
+    hires_fix_denoise: float = Field(default=0.32, ge=0.05, le=0.85)
+    face_detailer_denoise: float = Field(default=0.38, ge=0.05, le=0.85)
+    face_detailer_size: int = Field(default=768, ge=256, le=1024)
     gemini_image_model: str = "gemini-nano-banana-2.1"
     enable_face_detailer: bool = True
     controlnet_depth_id: str = "diffusers/controlnet-depth-sdxl-1.0"

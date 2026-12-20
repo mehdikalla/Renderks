@@ -57,6 +57,7 @@ class ViserPhysicsApp:
 
     TEMPLATE_OPTIONS: tuple[str, ...] = (
         "humanoid_anime",
+        "humanoid_cartoon",
         "humanoid_realistic",
         "prop_articulated",
         "prop_rigid",

@@ -38,6 +38,14 @@ passes:
 # --- 5. Pipeline IA artistique (Local / Vast.ai) ---
 ai_backend: "diffusers_sdxl"    # Backend artistique : 'diffusers_sdxl', 'gemini_image', 'mock'
 base_model_id: "stabilityai/stable-diffusion-xl-base-1.0"
+vae_id: "madebyollin/sdxl-vae-fp16-fix" # VAE FP16 corrige (null pour VAE integre)
+clip_skip: 2                    # CLIP skip (2 recommande pour Pony/Illustrious/Cartoon SDXL)
+sdxl_scheduler: "euler_a"       # Ordonnanceur : 'euler_a' ou 'dpmpp_2m_karras'
+hires_fix_enabled: false        # Passe seconde resolution (img2img) pour traits nets
+hires_fix_scale: 1.5            # Facteur d'agrandissement Hires-Fix
+hires_fix_denoise: 0.32         # Force de debruitage Hires-Fix
+face_detailer_denoise: 0.38     # Force de debruitage du Face Detailer
+face_detailer_size: 768         # Resolution carree du crop visage (pixels)
 gemini_image_model: "gemini-nano-banana-2.1" # Modele API Gemini Image (Nano Banana 2.1)
 enable_face_detailer: true      # Active la detection/raffinement visage via passe segmentation
 controlnet_depth_id: "diffusers/controlnet-depth-sdxl-1.0"

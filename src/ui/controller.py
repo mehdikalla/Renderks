@@ -407,7 +407,7 @@ class PhysicsSandboxController:
         return self.build_snapshot()
 
     def _ensure_humanoid_for_demo(self) -> None:
-        if self.template_id not in ("humanoid_anime", "humanoid_realistic"):
+        if self.template_id not in ("humanoid_anime", "humanoid_cartoon", "humanoid_realistic"):
             self.load_template("humanoid_anime", self.morphology)
 
     def trigger_grounding_test(self, lift_m: float = 0.40) -> ViewportSnapshot:

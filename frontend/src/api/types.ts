@@ -8,6 +8,7 @@ export type FramingPreset =
 
 export type EntityCategory = "character" | "prop" | "decor";
 export type AIBackendType = "diffusers_sdxl" | "gemini_image" | "mock";
+export type SchedulerType = "euler_a" | "dpmpp_2m_karras";
 export type CutoutModeType = "trimap_matting" | "alpha_3d_strict" | "solid_bg_matting";
 export type IntentCompilerType = "rule" | "llm";
 export type LLMProviderType = "openai" | "gemini";
@@ -110,6 +111,8 @@ export interface EntitySchema {
     primary_image: string | null;
     face_crop_image: string | null;
     ip_adapter_identity_weight: number;
+    identity_lora_path?: string | null;
+    identity_lora_weight?: number;
   };
   rig_spec: {
     template_id: string;
@@ -324,6 +327,14 @@ export interface AppSettingsView {
   gemini_model: string;
   api_timeout_s: number;
   ai_backend: AIBackendType;
+  base_model_id: string;
+  vae_id: string | null;
+  clip_skip: number;
+  sdxl_scheduler: SchedulerType;
+  enable_face_detailer: boolean;
+  hires_fix_enabled: boolean;
+  hires_fix_scale: number;
+  hires_fix_denoise: number;
   gemini_image_model: string;
   fast_dev_run: boolean;
   cutout_mode: CutoutModeType;
@@ -350,6 +361,14 @@ export interface AppSettingsUpdate {
   gemini_model?: string;
   api_timeout_s?: number;
   ai_backend?: AIBackendType;
+  base_model_id?: string;
+  vae_id?: string | null;
+  clip_skip?: number;
+  sdxl_scheduler?: SchedulerType;
+  enable_face_detailer?: boolean;
+  hires_fix_enabled?: boolean;
+  hires_fix_scale?: number;
+  hires_fix_denoise?: number;
   gemini_image_model?: string;
   fast_dev_run?: boolean;
   cutout_mode?: CutoutModeType;

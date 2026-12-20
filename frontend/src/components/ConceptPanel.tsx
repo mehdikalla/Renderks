@@ -154,6 +154,7 @@ export function ConceptPanel({
               className="w-full rounded border border-zinc-700 bg-zinc-950 px-2 py-1.5 text-zinc-100"
             >
               <option value="humanoid_anime">humanoid_anime</option>
+              <option value="humanoid_cartoon">humanoid_cartoon</option>
               <option value="humanoid_realistic">humanoid_realistic</option>
               <option value="prop_articulated">prop_articulated</option>
               <option value="prop_rigid">prop_rigid</option>

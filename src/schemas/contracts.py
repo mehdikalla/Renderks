@@ -91,6 +91,16 @@ class RenderPassMeta(BaseModel):
     segmentation_palette: dict[str, tuple[int, int, int]] = Field(default_factory=dict)
 
 
+class LoraEntry(BaseModel):
+    """Entree LoRA additionnelle (style ou identite personnage) pour le rendu SDXL."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    path: str = Field(min_length=1)
+    weight: float = Field(default=0.75, ge=0.0, le=2.0)
+    adapter_name: str = Field(default="lora", min_length=1)
+
+
 class RenderRequest(BaseModel):
     """Requete immuable transmise au backend artistique IA."""
 
@@ -112,6 +122,7 @@ class RenderRequest(BaseModel):
     pass_paths: dict[PassType, str] = Field(default_factory=dict)
     lora_path: str | None = None
     lora_weight: float = Field(default=0.75, ge=0.0, le=2.0)
+    extra_loras: list[LoraEntry] = Field(default_factory=list)
     cutout_mode: CutoutModeType = "trimap_matting"
     trimap_erode_px: int = Field(default=4, ge=0)
     trimap_dilate_px: int = Field(default=12, ge=0)

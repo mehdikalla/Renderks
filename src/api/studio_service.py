@@ -32,6 +32,7 @@ from src.api.schemas import (
     RenderSceneResponse,
     SaveSceneRequest,
     TestLLMRequest,
+    UpdateEntityLoraRequest,
     UpdateStyleRequest,
     ValidateConceptResponse,
     ViewportCameraDTO,
@@ -339,6 +340,30 @@ class StudioService:
             EntityRegistry(self.bridge.manager, project_id).delete_entity(entity_id)
             if self.bridge.active_entity_id == entity_id:
                 self.bridge.active_entity_id = None
+
+    def update_entity_lora(
+        self,
+        project_id: str,
+        entity_id: str,
+        req: UpdateEntityLoraRequest,
+    ) -> EntitySchema:
+        """Met a jour le LoRA d'identite d'une entite et recalcule son entity_hash."""
+        with self._lock:
+            registry = EntityRegistry(self.bridge.manager, project_id)
+            entity = registry.get_entity(entity_id)
+            clean_path = (
+                req.identity_lora_path.strip()
+                if req.identity_lora_path is not None and req.identity_lora_path.strip()
+                else None
+            )
+            new_refs = entity.canonical_refs.model_copy(
+                update={
+                    "identity_lora_path": clean_path,
+                    "identity_lora_weight": req.identity_lora_weight,
+                }
+            )
+            updated = entity.model_copy(update={"canonical_refs": new_refs})
+            return registry.save_entity(updated)
 
     # ------------------------------------------------------------------
     # Scenes, Passes ModernGL, Rendu IA & Batch

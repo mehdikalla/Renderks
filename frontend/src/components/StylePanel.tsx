@@ -7,6 +7,56 @@ interface StylePanelProps {
   onSaveStyle: (projectId: string, patch: UpdateStyleRequest) => Promise<void>;
 }
 
+interface StylePresetDef {
+  id: string;
+  label: string;
+  positive: string;
+  negative: string;
+  steps: number;
+  cfg: number;
+  sampler: string;
+  backend: AIBackendType;
+}
+
+const STYLE_PRESETS: StylePresetDef[] = [
+  {
+    id: "western_cartoon_vn",
+    label: "Western Cartoon VN",
+    positive:
+      "score_9, score_8_up, score_7_up, western comic, cartoon cel shading, bold black lineart, flat 2-tone shading, clean vibrant colors, expressive proportions, adult character",
+    negative:
+      "score_6, score_5, score_4, 3d render, photorealistic, blurry, muddy shading, extra fingers, bad anatomy, watermark, text",
+    steps: 28,
+    cfg: 6.0,
+    sampler: "euler_a",
+    backend: "diffusers_sdxl",
+  },
+  {
+    id: "anime_vn",
+    label: "Anime VN",
+    positive:
+      "masterpiece, best quality, visual novel sprite, anime cel shading, crisp lineart, vibrant eyes, clean flat coloring, studio lighting",
+    negative:
+      "lowres, bad anatomy, bad hands, blurry, 3d render, realistic skin, watermark, text",
+    steps: 28,
+    cfg: 6.5,
+    sampler: "euler_a",
+    backend: "diffusers_sdxl",
+  },
+  {
+    id: "semi_realistic_vn",
+    label: "Semi-Realiste VN",
+    positive:
+      "masterpiece, best quality, semi-realistic digital painting, soft shading, detailed lighting, sharp eyes, rich fabric textures, visual novel character portrait",
+    negative:
+      "lowres, bad anatomy, bad hands, cartoon outline, flat colors, blurry, watermark, text",
+    steps: 32,
+    cfg: 5.5,
+    sampler: "dpmpp_2m_karras",
+    backend: "diffusers_sdxl",
+  },
+];
+
 export function StylePanel({ project, onSaveStyle }: StylePanelProps) {
   const [positivePrompt, setPositivePrompt] = useState("");
   const [negativePrompt, setNegativePrompt] = useState("");
@@ -83,6 +133,30 @@ export function StylePanel({ project, onSaveStyle }: StylePanelProps) {
         <span className="font-mono text-[11px] text-zinc-400">
           v{project.global_style.style_version}
         </span>
+      </div>
+
+      <div className="space-y-1.5">
+        <label className="block text-zinc-400">Presets de style (1 clic)</label>
+        <div className="grid grid-cols-1 gap-1.5">
+          {STYLE_PRESETS.map((preset) => (
+            <button
+              key={preset.id}
+              type="button"
+              onClick={() => {
+                setPositivePrompt(preset.positive);
+                setNegativePrompt(preset.negative);
+                setDefaultSteps(preset.steps);
+                setDefaultCfg(preset.cfg);
+                setDefaultSampler(preset.sampler);
+                setDefaultBackend(preset.backend);
+                setNotice(`Preset "${preset.label}" applique. Cliquez sur Enregistrer pour valider.`);
+              }}
+              className="rounded border border-zinc-700 bg-zinc-950 px-2.5 py-1.5 text-left text-[11px] text-zinc-200 transition hover:border-amber-400/60 hover:bg-zinc-900"
+            >
+              {preset.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       <div>

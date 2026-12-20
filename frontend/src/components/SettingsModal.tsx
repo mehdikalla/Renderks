@@ -10,6 +10,7 @@ import type {
   ImageFormatType,
   IntentCompilerType,
   LLMProviderType,
+  SchedulerType,
 } from "../api/types";
 
 interface SettingsModalProps {
@@ -42,6 +43,14 @@ export function SettingsModal({
   const [apiTimeoutS, setApiTimeoutS] = useState(30);
 
   const [aiBackend, setAiBackend] = useState<AIBackendType>("mock");
+  const [baseModelId, setBaseModelId] = useState("stabilityai/stable-diffusion-xl-base-1.0");
+  const [vaeId, setVaeId] = useState("madebyollin/sdxl-vae-fp16-fix");
+  const [sdxlScheduler, setSdxlScheduler] = useState<SchedulerType>("euler_a");
+  const [clipSkip, setClipSkip] = useState(2);
+  const [enableFaceDetailer, setEnableFaceDetailer] = useState(true);
+  const [hiresFixEnabled, setHiresFixEnabled] = useState(false);
+  const [hiresFixScale, setHiresFixScale] = useState(1.5);
+  const [hiresFixDenoise, setHiresFixDenoise] = useState(0.32);
   const [geminiImageModel, setGeminiImageModel] = useState("gemini-nano-banana-2.1");
   const [fastDevRun, setFastDevRun] = useState(true);
   const [cutoutMode, setCutoutMode] = useState<CutoutModeType>("trimap_matting");
@@ -72,6 +81,14 @@ export function SettingsModal({
     setGeminiModel(settings.gemini_model);
     setApiTimeoutS(settings.api_timeout_s);
     setAiBackend(settings.ai_backend);
+    setBaseModelId(settings.base_model_id);
+    setVaeId(settings.vae_id ?? "");
+    setSdxlScheduler(settings.sdxl_scheduler);
+    setClipSkip(settings.clip_skip);
+    setEnableFaceDetailer(settings.enable_face_detailer);
+    setHiresFixEnabled(settings.hires_fix_enabled);
+    setHiresFixScale(settings.hires_fix_scale);
+    setHiresFixDenoise(settings.hires_fix_denoise);
     setGeminiImageModel(settings.gemini_image_model);
     setFastDevRun(settings.fast_dev_run);
     setCutoutMode(settings.cutout_mode);
@@ -111,6 +128,14 @@ export function SettingsModal({
       gemini_model: geminiModel.trim(),
       api_timeout_s: apiTimeoutS,
       ai_backend: aiBackend,
+      base_model_id: baseModelId.trim(),
+      vae_id: vaeId.trim() ? vaeId.trim() : null,
+      sdxl_scheduler: sdxlScheduler,
+      clip_skip: clipSkip,
+      enable_face_detailer: enableFaceDetailer,
+      hires_fix_enabled: hiresFixEnabled,
+      hires_fix_scale: hiresFixScale,
+      hires_fix_denoise: hiresFixDenoise,
       gemini_image_model: geminiImageModel.trim(),
       fast_dev_run: fastDevRun,
       cutout_mode: cutoutMode,
@@ -411,6 +436,104 @@ export function SettingsModal({
                       <option value="alpha_3d_strict">alpha_3d_strict</option>
                     </select>
                   </div>
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-zinc-400">
+                    Modele SDXL (ID HuggingFace ou chemin .safetensors local)
+                  </label>
+                  <input
+                    type="text"
+                    value={baseModelId}
+                    onChange={(e) => setBaseModelId(e.target.value)}
+                    placeholder="/workspace/models/pony_cartoon.safetensors"
+                    className="w-full rounded border border-zinc-700 bg-zinc-950 px-2.5 py-1.5 font-mono text-zinc-100"
+                  />
+                </div>
+
+                <div className="grid grid-cols-3 gap-3">
+                  <div className="col-span-2">
+                    <label className="mb-1 block text-zinc-400">
+                      VAE SDXL (vide pour VAE integre)
+                    </label>
+                    <input
+                      type="text"
+                      value={vaeId}
+                      onChange={(e) => setVaeId(e.target.value)}
+                      placeholder="madebyollin/sdxl-vae-fp16-fix"
+                      className="w-full rounded border border-zinc-700 bg-zinc-950 px-2.5 py-1.5 font-mono text-zinc-100"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-zinc-400">CLIP Skip</label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={4}
+                      value={clipSkip}
+                      onChange={(e) => setClipSkip(Number(e.target.value))}
+                      className="w-full rounded border border-zinc-700 bg-zinc-950 px-2 py-1.5 font-mono text-zinc-100"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-3 gap-3">
+                  <div>
+                    <label className="mb-1 block text-zinc-400">Scheduler SDXL</label>
+                    <select
+                      value={sdxlScheduler}
+                      onChange={(e) => setSdxlScheduler(e.target.value as SchedulerType)}
+                      className="w-full rounded border border-zinc-700 bg-zinc-950 px-2 py-1.5 text-zinc-100"
+                    >
+                      <option value="euler_a">euler_a (Cartoon/Anime)</option>
+                      <option value="dpmpp_2m_karras">dpmpp_2m_karras</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-zinc-400">Hires Scale</label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={2}
+                      step={0.1}
+                      value={hiresFixScale}
+                      onChange={(e) => setHiresFixScale(Number(e.target.value))}
+                      className="w-full rounded border border-zinc-700 bg-zinc-950 px-2 py-1.5 font-mono text-zinc-100"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-zinc-400">Hires Denoise</label>
+                    <input
+                      type="number"
+                      min={0.05}
+                      max={0.85}
+                      step={0.02}
+                      value={hiresFixDenoise}
+                      onChange={(e) => setHiresFixDenoise(Number(e.target.value))}
+                      className="w-full rounded border border-zinc-700 bg-zinc-950 px-2 py-1.5 font-mono text-zinc-100"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-4 text-zinc-300">
+                  <label className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={enableFaceDetailer}
+                      onChange={(e) => setEnableFaceDetailer(e.target.checked)}
+                      className="accent-sky-500"
+                    />
+                    <span>Face Detailer (segmentation tete)</span>
+                  </label>
+                  <label className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={hiresFixEnabled}
+                      onChange={(e) => setHiresFixEnabled(e.target.checked)}
+                      className="accent-sky-500"
+                    />
+                    <span>Hires-Fix (passe img2img)</span>
+                  </label>
                 </div>
 
                 <div>

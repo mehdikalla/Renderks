@@ -28,6 +28,7 @@ from src.api.schemas import (
     RenderSceneResponse,
     SaveSceneRequest,
     TestLLMRequest,
+    UpdateEntityLoraRequest,
     UpdateStyleRequest,
     ValidateConceptRequest,
     ValidateConceptResponse,
@@ -230,6 +231,17 @@ def create_app(
         state = studio.load_entity(project_id, entity_id)
         await hub.broadcast_state(state)
         return state
+
+    @app.put(
+        "/api/projects/{project_id}/entities/{entity_id}/lora",
+        response_model=EntitySchema,
+    )
+    def update_entity_lora(
+        project_id: str,
+        entity_id: str,
+        req: UpdateEntityLoraRequest,
+    ) -> EntitySchema:
+        return studio.update_entity_lora(project_id, entity_id, req)
 
     @app.delete("/api/projects/{project_id}/entities/{entity_id}")
     def delete_entity(project_id: str, entity_id: str) -> dict[str, bool]:
