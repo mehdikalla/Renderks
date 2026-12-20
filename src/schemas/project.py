@@ -48,7 +48,7 @@ class GlobalStyleSchema(BaseModel):
     ip_adapter_style_weight: float = Field(default=0.65, ge=0.0, le=2.0)
     lora_path: str | None = None
     lora_weight: float = Field(default=0.75, ge=0.0, le=2.0)
-    default_ai_backend: Literal["diffusers_sdxl", "mock"] = "diffusers_sdxl"
+    default_ai_backend: Literal["diffusers_sdxl", "gemini_image", "mock"] = "diffusers_sdxl"
     default_steps: int = Field(default=28, ge=1)
     default_cfg: float = Field(default=6.5, ge=0.0)
     default_sampler: str = "dpmpp_2m_sde"

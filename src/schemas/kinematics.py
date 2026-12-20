@@ -96,6 +96,7 @@ class ProxyGeometrySpec(BaseModel):
 
     kind: Literal[
         "tapered_capsule",
+        "sculpted_loft",
         "head_landmarks",
         "hand_mitten",
         "box",

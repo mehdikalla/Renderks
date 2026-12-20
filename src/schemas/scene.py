@@ -92,7 +92,7 @@ class RenderOverrides(BaseModel):
 
     scene_prompt_delta: str = ""
     controlnet_weights: dict[str, float] = Field(
-        default_factory=lambda: {"depth": 0.75, "normal": 0.55, "openpose": 0.60}
+        default_factory=lambda: {"openpose": 0.85, "depth": 0.35, "normal": 0.0}
     )
     cutout_mode: CutoutModeType = "trimap_matting"
 

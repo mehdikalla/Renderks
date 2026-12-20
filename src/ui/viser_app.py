@@ -388,12 +388,12 @@ class ViserPhysicsApp:
         with gui.add_folder("3. Rendu IA, Export Ren'Py & Batch"):
             self._ai_backend_dd = gui.add_dropdown(
                 "Backend IA",
-                options=("mock", "diffusers_sdxl"),
+                options=("mock", "gemini_image", "diffusers_sdxl"),
                 initial_value="mock",
             )
             self._cutout_mode_dd = gui.add_dropdown(
                 "Detourage",
-                options=("trimap_matting", "alpha_3d_strict"),
+                options=("solid_bg_matting", "trimap_matting", "alpha_3d_strict"),
                 initial_value=self.bridge.config.cutout_mode,
             )
             self._fast_dev_cb = gui.add_checkbox(
@@ -839,14 +839,20 @@ class ViserPhysicsApp:
         return "bust"
 
     def _selected_ai_backend(self) -> AIBackendType:
-        return "diffusers_sdxl" if str(self._ai_backend_dd.value) == "diffusers_sdxl" else "mock"
+        val = str(self._ai_backend_dd.value)
+        if val == "diffusers_sdxl":
+            return "diffusers_sdxl"
+        if val == "gemini_image":
+            return "gemini_image"
+        return "mock"
 
     def _selected_cutout_mode(self) -> CutoutModeType:
-        return (
-            "alpha_3d_strict"
-            if str(self._cutout_mode_dd.value) == "alpha_3d_strict"
-            else "trimap_matting"
-        )
+        val = str(self._cutout_mode_dd.value)
+        if val == "alpha_3d_strict":
+            return "alpha_3d_strict"
+        if val == "solid_bg_matting":
+            return "solid_bg_matting"
+        return "trimap_matting"
 
     def _sync_project_fields(self, project: Any) -> None:
         with self._lock:

@@ -4,7 +4,10 @@ from src.ai.backends import (
     AI_BACKENDS,
     BaseArtisticPipeline,
     DiffusersSDXLBackend,
+    GeminiImageBackend,
     MockArtisticBackend,
+    find_face_bbox_from_segmentation,
+    make_ai_backend,
 )
 from src.ai.conditioning import (
     RegionalConditioningPlan,
@@ -30,6 +33,7 @@ from src.ai.intent import (
 from src.ai.postprocess import (
     CUTOUT_REFINERS,
     build_trimap_from_alpha,
+    extract_alpha_from_solid_bg,
     refine_alpha_from_3d_mask,
 )
 
@@ -39,6 +43,7 @@ __all__ = [
     "BaseIntentCompiler",
     "CUTOUT_REFINERS",
     "DiffusersSDXLBackend",
+    "GeminiImageBackend",
     "INTENT_COMPILERS",
     "IntentContext",
     "LLMIntentCompiler",
@@ -56,6 +61,9 @@ __all__ = [
     "compose_concept_request",
     "compose_render_request",
     "expand_pose_preset",
+    "extract_alpha_from_solid_bg",
+    "find_face_bbox_from_segmentation",
+    "make_ai_backend",
     "refine_alpha_from_3d_mask",
     "validate_and_sanitize_batch",
 ]

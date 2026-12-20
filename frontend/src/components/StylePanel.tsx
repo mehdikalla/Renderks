@@ -154,6 +154,7 @@ export function StylePanel({ project, onSaveStyle }: StylePanelProps) {
             className="w-full rounded border border-zinc-700 bg-zinc-950 px-2 py-1 text-zinc-100"
           >
             <option value="diffusers_sdxl">diffusers_sdxl</option>
+            <option value="gemini_image">gemini_image (Nano Banana 2.1)</option>
             <option value="mock">mock</option>
           </select>
         </div>

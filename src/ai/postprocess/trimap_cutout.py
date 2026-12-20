@@ -92,6 +92,89 @@ def _local_color_matting_fallback(
     return cast(UInt8Array, np.round(out * 255.0).astype(np.uint8))
 
 
+def extract_alpha_from_solid_bg(
+    rgb_image: Image.Image,
+    alpha_3d_u8: UInt8Array | None = None,
+    bg_tolerance: float = 28.0,
+) -> Image.Image:
+    """Detoure un sprite sur fond uni en preservant cheveux, vetements et blancs internes."""
+    rgb = rgb_image.convert("RGB")
+    rgb_u8 = np.asarray(rgb, dtype=np.uint8)
+    h, w = rgb_u8.shape[:2]
+
+    # Couleur mediane du fond estimee sur une bande de 4 px le long des 4 bords
+    border_px = min(4, max(1, min(h, w) // 8))
+    border_samples = np.concatenate(
+        [
+            rgb_u8[:border_px, :, :].reshape(-1, 3),
+            rgb_u8[h - border_px :, :, :].reshape(-1, 3),
+            rgb_u8[:, :border_px, :].reshape(-1, 3),
+            rgb_u8[:, w - border_px :, :].reshape(-1, 3),
+        ],
+        axis=0,
+    )
+    bg_color = np.median(border_samples.astype(np.float32), axis=0)
+
+    rgb_f = rgb_u8.astype(np.float32)
+    dist = np.linalg.norm(rgb_f - bg_color[None, None, :], axis=-1)
+    bg_candidates = (dist <= float(bg_tolerance)).astype(np.uint8)
+
+    # Ne retenir comme fond QUE les composantes connectees aux bords de l'image
+    _, labels = cv2.connectedComponents(bg_candidates, connectivity=8)
+    edge_labels = np.unique(
+        np.concatenate(
+            [
+                labels[0, :],
+                labels[h - 1, :],
+                labels[:, 0],
+                labels[:, w - 1],
+            ]
+        )
+    )
+    edge_labels = edge_labels[edge_labels != 0]
+    is_bg = np.isin(labels, edge_labels)
+
+    # Proteger le coeur interieur de la silhouette 3D si fourni
+    if alpha_3d_u8 is not None:
+        if alpha_3d_u8.shape != (h, w):
+            alpha_resized = np.asarray(
+                Image.fromarray(alpha_3d_u8, mode="L").resize((w, h), Image.Resampling.NEAREST),
+                dtype=np.uint8,
+            )
+        else:
+            alpha_resized = alpha_3d_u8
+        fg_bin = (alpha_resized > 127).astype(np.uint8)
+        if int(fg_bin.max()) > 0:
+            k_core = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (13, 13))
+            core = cv2.erode(fg_bin, k_core, iterations=1)
+            if int(core.max()) > 0:
+                is_bg[core > 0] = False
+
+    fg_mask = (~is_bg).astype(np.float32)
+    # Anti-aliasing doux limite a une bande de 2 px en bordure
+    k_edge = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
+    dilated = cv2.dilate((fg_mask > 0.5).astype(np.uint8), k_edge, iterations=1)
+    eroded = cv2.erode((fg_mask > 0.5).astype(np.uint8), k_edge, iterations=1)
+    edge_band = (dilated > 0) & (eroded == 0)
+
+    ramp = np.clip(
+        (dist - float(bg_tolerance) * 0.55) / max(float(bg_tolerance) * 0.9, 1.0),
+        0.0,
+        1.0,
+    )
+    blurred = cv2.GaussianBlur(fg_mask, (5, 5), 1.1)
+    edge_alpha = np.clip(0.55 * blurred + 0.45 * ramp, 0.0, 1.0)
+
+    alpha_f = np.where(edge_band, edge_alpha, fg_mask)
+    alpha_f = np.where(is_bg & ~edge_band, 0.0, alpha_f)
+    alpha_f = np.where(~is_bg & ~edge_band, 1.0, alpha_f)
+    alpha_out = np.round(np.clip(alpha_f, 0.0, 1.0) * 255.0).astype(np.uint8)
+
+    out = rgb.copy()
+    out.putalpha(Image.fromarray(alpha_out, mode="L"))
+    return out
+
+
 def refine_alpha_from_3d_mask(
     rgb_image: Image.Image,
     alpha_3d_u8: UInt8Array,
@@ -100,6 +183,9 @@ def refine_alpha_from_3d_mask(
     dilate_px: int = 12,
 ) -> Image.Image:
     """Combine image RGB et masque 3D pour produire un detourage RGBA propre."""
+    if mode == "solid_bg_matting":
+        return extract_alpha_from_solid_bg(rgb_image, alpha_3d_u8=alpha_3d_u8)
+
     rgb = rgb_image.convert("RGB")
     w, h = rgb.size
     if alpha_3d_u8.shape != (h, w):
@@ -158,4 +244,5 @@ def refine_alpha_from_3d_mask(
 CUTOUT_REFINERS: dict[str, Callable[..., Image.Image]] = {
     "trimap_matting": refine_alpha_from_3d_mask,
     "alpha_3d_strict": refine_alpha_from_3d_mask,
+    "solid_bg_matting": refine_alpha_from_3d_mask,
 }

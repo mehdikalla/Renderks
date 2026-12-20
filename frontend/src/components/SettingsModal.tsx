@@ -42,6 +42,7 @@ export function SettingsModal({
   const [apiTimeoutS, setApiTimeoutS] = useState(30);
 
   const [aiBackend, setAiBackend] = useState<AIBackendType>("mock");
+  const [geminiImageModel, setGeminiImageModel] = useState("gemini-nano-banana-2.1");
   const [fastDevRun, setFastDevRun] = useState(true);
   const [cutoutMode, setCutoutMode] = useState<CutoutModeType>("trimap_matting");
   const [renderWidth, setRenderWidth] = useState(1024);
@@ -71,6 +72,7 @@ export function SettingsModal({
     setGeminiModel(settings.gemini_model);
     setApiTimeoutS(settings.api_timeout_s);
     setAiBackend(settings.ai_backend);
+    setGeminiImageModel(settings.gemini_image_model);
     setFastDevRun(settings.fast_dev_run);
     setCutoutMode(settings.cutout_mode);
     setRenderWidth(settings.render_width);
@@ -109,6 +111,7 @@ export function SettingsModal({
       gemini_model: geminiModel.trim(),
       api_timeout_s: apiTimeoutS,
       ai_backend: aiBackend,
+      gemini_image_model: geminiImageModel.trim(),
       fast_dev_run: fastDevRun,
       cutout_mode: cutoutMode,
       render_width: renderWidth,
@@ -390,6 +393,7 @@ export function SettingsModal({
                       className="w-full rounded border border-zinc-700 bg-zinc-950 px-2.5 py-1.5 text-zinc-100"
                     >
                       <option value="mock">mock (CPU)</option>
+                      <option value="gemini_image">gemini_image (Nano Banana 2.1 - API)</option>
                       <option value="diffusers_sdxl">diffusers_sdxl (GPU / Vast.ai)</option>
                     </select>
                   </div>
@@ -400,10 +404,25 @@ export function SettingsModal({
                       onChange={(e) => setCutoutMode(e.target.value as CutoutModeType)}
                       className="w-full rounded border border-zinc-700 bg-zinc-950 px-2.5 py-1.5 text-zinc-100"
                     >
+                      <option value="solid_bg_matting">
+                        solid_bg_matting (fond uni - preserve cheveux)
+                      </option>
                       <option value="trimap_matting">trimap_matting</option>
                       <option value="alpha_3d_strict">alpha_3d_strict</option>
                     </select>
                   </div>
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-zinc-400">
+                    Modele Image Gemini (API Interactions)
+                  </label>
+                  <input
+                    type="text"
+                    value={geminiImageModel}
+                    onChange={(e) => setGeminiImageModel(e.target.value)}
+                    className="w-full rounded border border-zinc-700 bg-zinc-950 px-2.5 py-1.5 font-mono text-zinc-100"
+                  />
                 </div>
 
                 <label className="flex items-center gap-2 text-zinc-300">

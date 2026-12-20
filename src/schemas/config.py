@@ -13,9 +13,9 @@ DeviceType = Literal["auto", "cuda", "cpu"]
 IKSolverType = Literal["dls", "fabrik", "ccd"]
 RenderBackendType = Literal["moderngl"]
 HeadlessBackendType = Literal["auto", "egl", "osmesa"]
-AIBackendType = Literal["diffusers_sdxl", "mock"]
+AIBackendType = Literal["diffusers_sdxl", "gemini_image", "mock"]
 DTypeType = Literal["float16", "bfloat16", "float32"]
-CutoutModeType = Literal["trimap_matting", "alpha_3d_strict"]
+CutoutModeType = Literal["trimap_matting", "alpha_3d_strict", "solid_bg_matting"]
 IntentCompilerType = Literal["rule", "llm"]
 LLMProviderType = Literal["openai", "gemini"]
 ImageFormatType = Literal["webp", "png"]
@@ -62,6 +62,8 @@ class AppConfig(BaseModel):
     # --- 5. Pipeline IA artistique (Local / Vast.ai) ---
     ai_backend: AIBackendType = "diffusers_sdxl"
     base_model_id: str = "stabilityai/stable-diffusion-xl-base-1.0"
+    gemini_image_model: str = "gemini-nano-banana-2.1"
+    enable_face_detailer: bool = True
     controlnet_depth_id: str = "diffusers/controlnet-depth-sdxl-1.0"
     controlnet_openpose_id: str = "thibaud/controlnet-openpose-sdxl-1.0"
     controlnet_normal_id: str = "xinsir/controlnet-union-sdxl-1.0"

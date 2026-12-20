@@ -149,7 +149,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--ai_backend",
         type=str,
-        choices=["diffusers_sdxl", "mock"],
+        choices=["diffusers_sdxl", "gemini_image", "mock"],
         default=argparse.SUPPRESS,
     )
     parser.add_argument(

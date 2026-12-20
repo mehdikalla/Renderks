@@ -75,6 +75,7 @@ class AppSettingsView(BaseModel):
     gemini_model: str
     api_timeout_s: float
     ai_backend: AIBackendType
+    gemini_image_model: str
     fast_dev_run: bool
     cutout_mode: CutoutModeType
     render_width: int
@@ -104,6 +105,7 @@ class AppSettingsUpdate(BaseModel):
     gemini_model: str | None = None
     api_timeout_s: float | None = Field(default=None, gt=0.0)
     ai_backend: AIBackendType | None = None
+    gemini_image_model: str | None = None
     fast_dev_run: bool | None = None
     cutout_mode: CutoutModeType | None = None
     render_width: int | None = Field(default=None, ge=64)
@@ -143,6 +145,7 @@ class SettingsStore:
         "gemini_model",
         "api_timeout_s",
         "ai_backend",
+        "gemini_image_model",
         "fast_dev_run",
         "cutout_mode",
         "render_width",
@@ -307,6 +310,7 @@ class SettingsStore:
             gemini_model=cfg.gemini_model,
             api_timeout_s=cfg.api_timeout_s,
             ai_backend=cfg.ai_backend,
+            gemini_image_model=cfg.gemini_image_model,
             fast_dev_run=cfg.fast_dev_run,
             cutout_mode=cfg.cutout_mode,
             render_width=cfg.render_width,

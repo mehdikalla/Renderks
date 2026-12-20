@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from src.ai.backends import AI_BACKENDS, BaseArtisticPipeline, DiffusersSDXLBackend
+from src.ai.backends import make_ai_backend
 from src.ai.conditioning import compose_concept_request
 from src.core3d import (
     KinematicGraph,
@@ -34,11 +34,7 @@ from src.schemas import (
 from src.utils.io_utils import ensure_dir, read_json, setup_run_paths, write_json_atomic
 from src.utils.logging_utils import log_info
 
-
-def _make_ai_backend(config: AppConfig) -> BaseArtisticPipeline:
-    if config.ai_backend == "diffusers_sdxl":
-        return DiffusersSDXLBackend(config=config)
-    return AI_BACKENDS[config.ai_backend]()
+_make_ai_backend = make_ai_backend
 
 
 def run_concept_generate(

@@ -188,10 +188,17 @@ export function ConceptPanel({
             <label className="mb-1 block text-zinc-400">Backend IA</label>
             <select
               value={aiBackend}
-              onChange={(e) => setAiBackend(e.target.value as AIBackendType)}
+              onChange={(e) => {
+                const next = e.target.value as AIBackendType;
+                setAiBackend(next);
+                if (next === "gemini_image") {
+                  setFastDevRun(false);
+                }
+              }}
               className="w-full rounded border border-zinc-700 bg-zinc-950 px-2 py-1 text-zinc-100"
             >
               <option value="mock">mock (CPU rapide)</option>
+              <option value="gemini_image">gemini_image (Nano Banana 2.1 - API)</option>
               <option value="diffusers_sdxl">diffusers_sdxl (GPU)</option>
             </select>
           </div>

@@ -7,8 +7,8 @@ export type FramingPreset =
   | "three_quarter";
 
 export type EntityCategory = "character" | "prop" | "decor";
-export type AIBackendType = "diffusers_sdxl" | "mock";
-export type CutoutModeType = "trimap_matting" | "alpha_3d_strict";
+export type AIBackendType = "diffusers_sdxl" | "gemini_image" | "mock";
+export type CutoutModeType = "trimap_matting" | "alpha_3d_strict" | "solid_bg_matting";
 export type IntentCompilerType = "rule" | "llm";
 export type LLMProviderType = "openai" | "gemini";
 export type IKSolverType = "dls" | "fabrik" | "ccd";
@@ -324,6 +324,7 @@ export interface AppSettingsView {
   gemini_model: string;
   api_timeout_s: number;
   ai_backend: AIBackendType;
+  gemini_image_model: string;
   fast_dev_run: boolean;
   cutout_mode: CutoutModeType;
   render_width: number;
@@ -349,6 +350,7 @@ export interface AppSettingsUpdate {
   gemini_model?: string;
   api_timeout_s?: number;
   ai_backend?: AIBackendType;
+  gemini_image_model?: string;
   fast_dev_run?: boolean;
   cutout_mode?: CutoutModeType;
   render_width?: number;

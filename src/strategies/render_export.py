@@ -7,7 +7,7 @@ from pathlib import Path
 
 import numpy as np
 
-from src.ai.backends import AI_BACKENDS, BaseArtisticPipeline, DiffusersSDXLBackend
+from src.ai.backends import AI_BACKENDS, make_ai_backend
 from src.ai.conditioning import build_regional_prompts_map, compose_render_request
 from src.core3d import (
     IK_SOLVERS,
@@ -130,10 +130,7 @@ def pose_scene_graphs(
     return graphs, entities_by_inst, camera, meshes
 
 
-def _make_ai_backend(config: AppConfig) -> BaseArtisticPipeline:
-    if config.ai_backend == "diffusers_sdxl":
-        return DiffusersSDXLBackend(config=config)
-    return AI_BACKENDS[config.ai_backend]()
+_make_ai_backend = make_ai_backend
 
 
 def run_render_scene(

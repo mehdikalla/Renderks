@@ -11,7 +11,10 @@ import numpy as np
 from PIL import Image
 
 from src.ai.conditioning.regional_prompt import build_regional_conditioning_plan
-from src.ai.postprocess.trimap_cutout import refine_alpha_from_3d_mask
+from src.ai.postprocess.trimap_cutout import (
+    extract_alpha_from_solid_bg,
+    refine_alpha_from_3d_mask,
+)
 from src.schemas.config import AppConfig
 from src.schemas.contracts import (
     ConceptCandidate,
@@ -39,6 +42,38 @@ def _load_conditioning_image(
             )
     with Image.open(path_str) as img:
         return img.convert("RGB").resize((width, height), Image.Resampling.BILINEAR)
+
+
+def find_face_bbox_from_segmentation(
+    segmentation_rgb: np.ndarray[Any, np.dtype[np.uint8]],
+    palette: dict[str, tuple[int, int, int]],
+    pad_ratio: float = 0.45,
+) -> tuple[int, int, int, int] | None:
+    """Localise la bounding box du visage/tete depuis la passe Color ID sans anti-aliasing."""
+    h, w = segmentation_rgb.shape[:2]
+    head_mask = np.zeros((h, w), dtype=bool)
+    for key, color in palette.items():
+        low_key = key.lower()
+        if "head" in low_key or "face" in low_key:
+            match = np.all(segmentation_rgb == np.asarray(color, dtype=np.uint8), axis=-1)
+            head_mask |= match
+
+    ys, xs = np.where(head_mask)
+    if len(xs) == 0:
+        return None
+
+    x1, x2 = int(xs.min()), int(xs.max())
+    y1, y2 = int(ys.min()), int(ys.max())
+    bw = max(1, x2 - x1)
+    bh = max(1, y2 - y1)
+    pad_x = int(round(bw * pad_ratio))
+    pad_y = int(round(bh * pad_ratio))
+    return (
+        max(0, x1 - pad_x),
+        max(0, y1 - pad_y),
+        min(w, x2 + pad_x),
+        min(h, y2 + pad_y),
+    )
 
 
 class DiffusersSDXLBackend:
@@ -95,22 +130,41 @@ class DiffusersSDXLBackend:
             "normal": self.config.controlnet_normal_id,
         }
 
+        model_path = Path(self.config.base_model_id)
+        is_single_file = model_path.is_file() and model_path.suffix.lower() in (
+            ".safetensors",
+            ".ckpt",
+        )
+
         if active_control_keys:
             controlnets = [
                 ControlNetModel.from_pretrained(repo_map[k], torch_dtype=torch_dtype)
                 for k in active_control_keys
             ]
             cn_arg: Any = controlnets[0] if len(controlnets) == 1 else controlnets
-            pipe: Any = StableDiffusionXLControlNetPipeline.from_pretrained(
-                self.config.base_model_id,
-                controlnet=cn_arg,
-                torch_dtype=torch_dtype,
-            )
+            if is_single_file and hasattr(StableDiffusionXLControlNetPipeline, "from_single_file"):
+                pipe: Any = StableDiffusionXLControlNetPipeline.from_single_file(
+                    str(model_path),
+                    controlnet=cn_arg,
+                    torch_dtype=torch_dtype,
+                )
+            else:
+                pipe = StableDiffusionXLControlNetPipeline.from_pretrained(
+                    self.config.base_model_id,
+                    controlnet=cn_arg,
+                    torch_dtype=torch_dtype,
+                )
         else:
-            pipe = StableDiffusionXLPipeline.from_pretrained(
-                self.config.base_model_id,
-                torch_dtype=torch_dtype,
-            )
+            if is_single_file and hasattr(StableDiffusionXLPipeline, "from_single_file"):
+                pipe = StableDiffusionXLPipeline.from_single_file(
+                    str(model_path),
+                    torch_dtype=torch_dtype,
+                )
+            else:
+                pipe = StableDiffusionXLPipeline.from_pretrained(
+                    self.config.base_model_id,
+                    torch_dtype=torch_dtype,
+                )
 
         pipe.scheduler = DPMSolverMultistepScheduler.from_config(
             pipe.scheduler.config,
@@ -204,6 +258,13 @@ class DiffusersSDXLBackend:
                 control_scales.append(weight)
 
         positive_prompt = request.positive_prompt
+        if (
+            request.cutout_mode == "solid_bg_matting"
+            and "solid white background" not in positive_prompt.lower()
+        ):
+            positive_prompt = (
+                f"{positive_prompt}, simple solid white background, isolated character sprite"
+            )
         seg_path = request.pass_paths.get("segmentation")
         if (
             seg_path
@@ -244,6 +305,11 @@ class DiffusersSDXLBackend:
             kwargs["controlnet_conditioning_scale"] = (
                 control_scales[0] if len(control_scales) == 1 else control_scales
             )
+            if hasattr(pipe, "controlnet"):
+                guidance_ends = [0.95 if k == "openpose" else 0.60 for k in active_keys]
+                kwargs["control_guidance_end"] = (
+                    guidance_ends[0] if len(guidance_ends) == 1 else guidance_ends
+                )
         if ip_image is not None:
             kwargs["ip_adapter_image"] = ip_image
 
@@ -263,10 +329,15 @@ class DiffusersSDXLBackend:
             if torch.cuda.is_available():
                 vram_peak_mb = round(torch.cuda.max_memory_allocated() / (1024**2), 2)
 
+        alpha_u8: np.ndarray[Any, np.dtype[np.uint8]] | None = None
         alpha_path = request.pass_paths.get("alpha")
         if alpha_path and Path(alpha_path).is_file():
             with Image.open(alpha_path) as alpha_img:
                 alpha_u8 = np.asarray(alpha_img.convert("L"), dtype=np.uint8)
+
+        if request.cutout_mode == "solid_bg_matting":
+            rgba_out = extract_alpha_from_solid_bg(generated_rgb, alpha_3d_u8=alpha_u8)
+        elif alpha_u8 is not None:
             rgba_out = refine_alpha_from_3d_mask(
                 generated_rgb,
                 alpha_3d_u8=alpha_u8,

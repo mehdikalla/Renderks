@@ -96,7 +96,7 @@ class WorkspaceBridge:
         if fast_dev_run is not None:
             updates["fast_dev_run"] = fast_dev_run
         cfg = self.config.model_copy(update=updates)
-        if cfg.fast_dev_run:
+        if cfg.fast_dev_run and ai_backend != "gemini_image":
             cfg = cfg.model_copy(
                 update={
                     "ai_backend": "mock",

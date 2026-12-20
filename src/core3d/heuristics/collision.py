@@ -77,6 +77,21 @@ def _extract_node_capsule(
         p1 = origin + rot @ (direction * length)
         return origin.copy(), p1, 0.5 * (r0 + r1)
 
+    if spec.kind == "sculpted_loft":
+        rings = params.get("rings", [])
+        if len(rings) >= 2:
+            ys = [float(r[0]) for r in rings]
+            radii = [0.5 * (float(r[1]) + float(r[2])) for r in rings]
+            y_min, y_max = min(ys), max(ys)
+            avg_r = float(np.mean(radii))
+            direction = normalize_vec(params.get("direction", (0.0, 1.0, 0.0)))
+            if float(np.linalg.norm(direction)) < 1e-8:
+                direction = np.array([0.0, 1.0, 0.0], dtype=np.float64)
+            p0 = origin + rot @ (direction * y_min)
+            p1 = origin + rot @ (direction * y_max)
+            return p0, p1, avg_r
+        return None
+
     if spec.kind == "head_landmarks":
         hh = float(params.get("head_height", 0.22))
         hw = float(params.get("head_width", 0.16))
@@ -111,6 +126,9 @@ class CollisionAvoidanceHeuristic:
         transforms = compute_world_transforms(graph)
         capsules: list[tuple[str, FloatArray, FloatArray, float]] = []
         for nid in graph.topo_order:
+            # Les volumes cosmetiques (cheveux, vetements) ne sont pas des collisions osseuses
+            if nid == "hair_volume" or nid.startswith("outfit_"):
+                continue
             cap = _extract_node_capsule(graph, nid, transforms[nid])
             if cap is not None:
                 capsules.append((nid, cap[0], cap[1], cap[2]))

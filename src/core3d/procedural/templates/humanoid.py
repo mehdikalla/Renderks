@@ -56,12 +56,16 @@ def _build_humanoid_rig(
             semantic_tag="torso.pelvis",
             joint=JointSpec(type="FREE", rest_translation=(0.0, pelvis_y, 0.0)),
             proxy_geometry=ProxyGeometrySpec(
-                kind="tapered_capsule",
+                kind="sculpted_loft",
                 params={
-                    "length": spine_lower_len * 0.9,
-                    "radius_start": hip_half * 0.72,
-                    "radius_end": hip_half * 0.68,
                     "direction": [0.0, 1.0, 0.0],
+                    "sections": 24,
+                    "rings": [
+                        [-0.035 * h, hip_half * 0.92, hip_half * 0.56, -0.008 * h],
+                        [0.015 * h, hip_half * 1.18, hip_half * 0.72, -0.010 * h],
+                        [spine_lower_len * 0.55, hip_half * 1.06, hip_half * 0.66, -0.003 * h],
+                        [spine_lower_len * 1.02, hip_half * 0.88, hip_half * 0.58, 0.0],
+                    ],
                 },
             ),
             mass_kg=11.0,
@@ -85,12 +89,15 @@ def _build_humanoid_rig(
                 swing_cone_rad=(0.55, 0.50),
             ),
             proxy_geometry=ProxyGeometrySpec(
-                kind="tapered_capsule",
+                kind="sculpted_loft",
                 params={
-                    "length": chest_len * 0.45,
-                    "radius_start": hip_half * 0.66,
-                    "radius_end": shoulder_half * 0.58,
                     "direction": [0.0, 1.0, 0.0],
+                    "sections": 24,
+                    "rings": [
+                        [-0.01 * h, hip_half * 0.86, hip_half * 0.56, 0.0],
+                        [chest_len * 0.18, hip_half * 0.78, hip_half * 0.52, 0.004 * h],
+                        [chest_len * 0.48, shoulder_half * 0.74, hip_half * 0.58, 0.006 * h],
+                    ],
                 },
             ),
             mass_kg=9.0,
@@ -107,12 +114,16 @@ def _build_humanoid_rig(
                 swing_cone_rad=(0.55, 0.50),
             ),
             proxy_geometry=ProxyGeometrySpec(
-                kind="tapered_capsule",
+                kind="sculpted_loft",
                 params={
-                    "length": chest_len * 0.55,
-                    "radius_start": shoulder_half * 0.58,
-                    "radius_end": shoulder_half * 0.66,
                     "direction": [0.0, 1.0, 0.0],
+                    "sections": 24,
+                    "rings": [
+                        [-0.01 * h, shoulder_half * 0.72, hip_half * 0.56, 0.005 * h],
+                        [chest_len * 0.22, shoulder_half * 0.90, hip_half * 0.70, 0.014 * h],
+                        [chest_len * 0.44, shoulder_half * 0.98, hip_half * 0.62, 0.006 * h],
+                        [chest_len * 0.58, shoulder_half * 0.52, hip_half * 0.44, -0.002 * h],
+                    ],
                 },
             ),
             mass_kg=12.0,
@@ -129,12 +140,15 @@ def _build_humanoid_rig(
                 swing_cone_rad=(0.50, 0.50),
             ),
             proxy_geometry=ProxyGeometrySpec(
-                kind="tapered_capsule",
+                kind="sculpted_loft",
                 params={
-                    "length": neck_len,
-                    "radius_start": 0.032 * h,
-                    "radius_end": 0.028 * h,
                     "direction": [0.0, 1.0, 0.0],
+                    "sections": 20,
+                    "rings": [
+                        [-0.005 * h, 0.036 * h, 0.034 * h, 0.0],
+                        [neck_len * 0.50, 0.029 * h, 0.028 * h, 0.002 * h],
+                        [neck_len * 1.15, 0.028 * h, 0.028 * h, 0.004 * h],
+                    ],
                 },
             ),
             mass_kg=1.2,
@@ -189,12 +203,16 @@ def _build_humanoid_rig(
                         swing_cone_rad=(2.40, 2.20),
                     ),
                     proxy_geometry=ProxyGeometrySpec(
-                        kind="tapered_capsule",
+                        kind="sculpted_loft",
                         params={
-                            "length": upper_arm_len,
-                            "radius_start": 0.028 * h,
-                            "radius_end": 0.023 * h,
-                            "direction": [0.0, -1.0, 0.0],
+                            "direction": [0.0, 1.0, 0.0],
+                            "sections": 20,
+                            "rings": [
+                                [-upper_arm_len * 1.02, 0.022 * h, 0.022 * h, 0.0],
+                                [-upper_arm_len * 0.55, 0.027 * h, 0.028 * h, 0.002 * h],
+                                [-upper_arm_len * 0.14, 0.032 * h, 0.031 * h, 0.0],
+                                [0.015 * h, 0.028 * h, 0.027 * h, 0.0],
+                            ],
                         },
                     ),
                     mass_kg=1.8,
@@ -212,12 +230,16 @@ def _build_humanoid_rig(
                         angle_bounds_rad=(0.0, 2.55),
                     ),
                     proxy_geometry=ProxyGeometrySpec(
-                        kind="tapered_capsule",
+                        kind="sculpted_loft",
                         params={
-                            "length": forearm_len,
-                            "radius_start": 0.023 * h,
-                            "radius_end": 0.017 * h,
-                            "direction": [0.0, -1.0, 0.0],
+                            "direction": [0.0, 1.0, 0.0],
+                            "sections": 20,
+                            "rings": [
+                                [-forearm_len * 1.02, 0.016 * h, 0.015 * h, 0.0],
+                                [-forearm_len * 0.60, 0.020 * h, 0.019 * h, 0.0],
+                                [-forearm_len * 0.22, 0.026 * h, 0.025 * h, 0.0],
+                                [0.012 * h, 0.022 * h, 0.022 * h, 0.0],
+                            ],
                         },
                     ),
                     mass_kg=1.2,
@@ -266,12 +288,16 @@ def _build_humanoid_rig(
                         swing_cone_rad=(1.90, 1.40),
                     ),
                     proxy_geometry=ProxyGeometrySpec(
-                        kind="tapered_capsule",
+                        kind="sculpted_loft",
                         params={
-                            "length": thigh_len,
-                            "radius_start": 0.048 * h,
-                            "radius_end": 0.034 * h,
-                            "direction": [0.0, -1.0, 0.0],
+                            "direction": [0.0, 1.0, 0.0],
+                            "sections": 22,
+                            "rings": [
+                                [-thigh_len * 1.02, 0.035 * h, 0.036 * h, 0.0],
+                                [-thigh_len * 0.55, 0.046 * h, 0.049 * h, 0.002 * h],
+                                [-thigh_len * 0.16, 0.056 * h, 0.058 * h, -0.003 * h],
+                                [0.02 * h, 0.050 * h, 0.052 * h, 0.0],
+                            ],
                         },
                     ),
                     mass_kg=6.5,
@@ -288,12 +314,16 @@ def _build_humanoid_rig(
                         angle_bounds_rad=(0.0, 2.50),
                     ),
                     proxy_geometry=ProxyGeometrySpec(
-                        kind="tapered_capsule",
+                        kind="sculpted_loft",
                         params={
-                            "length": shin_len,
-                            "radius_start": 0.034 * h,
-                            "radius_end": 0.024 * h,
-                            "direction": [0.0, -1.0, 0.0],
+                            "direction": [0.0, 1.0, 0.0],
+                            "sections": 22,
+                            "rings": [
+                                [-shin_len * 1.02, 0.023 * h, 0.025 * h, 0.0],
+                                [-shin_len * 0.65, 0.029 * h, 0.031 * h, -0.003 * h],
+                                [-shin_len * 0.30, 0.038 * h, 0.042 * h, -0.008 * h],
+                                [0.015 * h, 0.034 * h, 0.035 * h, 0.0],
+                            ],
                         },
                     ),
                     mass_kg=3.5,
@@ -311,10 +341,16 @@ def _build_humanoid_rig(
                         axis_2_bounds_rad=(-0.45, 0.45),
                     ),
                     proxy_geometry=ProxyGeometrySpec(
-                        kind="box",
+                        kind="sculpted_loft",
                         params={
-                            "extents": [0.052 * h, ankle_h, 0.135 * h],
-                            "offset": [0.0, -0.5 * ankle_h, 0.035 * h],
+                            "direction": [0.0, 1.0, 0.0],
+                            "sections": 20,
+                            "rings": [
+                                [-ankle_h, 0.027 * h, 0.072 * h, 0.038 * h],
+                                [-ankle_h * 0.50, 0.028 * h, 0.068 * h, 0.034 * h],
+                                [-ankle_h * 0.10, 0.025 * h, 0.036 * h, 0.008 * h],
+                                [0.004 * h, 0.023 * h, 0.024 * h, 0.0],
+                            ],
                         },
                     ),
                     mass_kg=0.9,
@@ -330,18 +366,31 @@ def _build_humanoid_rig(
             ]
         )
 
-    # Volume de coiffure parametrable
+    # Volume de coiffure galbe parametrable
     if morphology.hair_volume_preset != "none":
         hair_preset = morphology.hair_volume_preset
         if hair_preset == "long_back":
-            hair_ext = [head_w * 1.18, head_h * 1.85, head_d * 0.55]
-            hair_off = [0.0, -head_h * 0.15, -head_d * 0.35]
+            hair_rings = [
+                [-head_h * 1.05, head_w * 0.56, head_d * 0.22, -head_d * 0.42],
+                [-head_h * 0.20, head_w * 0.62, head_d * 0.28, -head_d * 0.36],
+                [head_h * 0.48, head_w * 0.58, head_d * 0.48, -head_d * 0.10],
+                [head_h * 0.86, head_w * 0.50, head_d * 0.46, -head_d * 0.06],
+                [head_h * 1.05, head_w * 0.24, head_d * 0.22, -head_d * 0.05],
+            ]
         elif hair_preset == "bob_short":
-            hair_ext = [head_w * 1.18, head_h * 1.05, head_d * 1.10]
-            hair_off = [0.0, head_h * 0.48, -head_d * 0.08]
+            hair_rings = [
+                [0.02 * head_h, head_w * 0.56, head_d * 0.46, -head_d * 0.10],
+                [0.42 * head_h, head_w * 0.60, head_d * 0.52, -head_d * 0.08],
+                [0.82 * head_h, head_w * 0.54, head_d * 0.48, -head_d * 0.06],
+                [1.04 * head_h, head_w * 0.25, head_d * 0.24, -head_d * 0.05],
+            ]
         else:
-            hair_ext = [head_w * 1.12, head_h * 0.82, head_d * 1.08]
-            hair_off = [0.0, head_h * 0.62, -head_d * 0.07]
+            hair_rings = [
+                [0.24 * head_h, head_w * 0.55, head_d * 0.48, -head_d * 0.10],
+                [0.60 * head_h, head_w * 0.58, head_d * 0.54, -head_d * 0.06],
+                [0.92 * head_h, head_w * 0.49, head_d * 0.45, -head_d * 0.04],
+                [1.06 * head_h, head_w * 0.22, head_d * 0.21, -head_d * 0.04],
+            ]
 
         nodes.append(
             KinematicNodeSchema(
@@ -350,8 +399,12 @@ def _build_humanoid_rig(
                 semantic_tag="head.hair",
                 joint=JointSpec(type="FIXED"),
                 proxy_geometry=ProxyGeometrySpec(
-                    kind="box",
-                    params={"extents": hair_ext, "offset": hair_off},
+                    kind="sculpted_loft",
+                    params={
+                        "direction": [0.0, 1.0, 0.0],
+                        "sections": 22,
+                        "rings": hair_rings,
+                    },
                 ),
                 mass_kg=0.2,
             )
@@ -367,12 +420,15 @@ def _build_humanoid_rig(
                 semantic_tag="torso.coat",
                 joint=JointSpec(type="FIXED"),
                 proxy_geometry=ProxyGeometrySpec(
-                    kind="tapered_capsule",
+                    kind="sculpted_loft",
                     params={
-                        "length": thigh_len * 0.85,
-                        "radius_start": hip_half * 1.12,
-                        "radius_end": hip_half * 1.38,
-                        "direction": [0.0, -1.0, 0.0],
+                        "direction": [0.0, 1.0, 0.0],
+                        "sections": 24,
+                        "rings": [
+                            [-thigh_len * 0.85, hip_half * 1.56, hip_half * 1.08, -0.008 * h],
+                            [-thigh_len * 0.42, hip_half * 1.38, hip_half * 0.94, -0.005 * h],
+                            [0.015 * h, hip_half * 1.24, hip_half * 0.80, 0.0],
+                        ],
                     },
                 ),
                 mass_kg=0.6,
@@ -386,12 +442,15 @@ def _build_humanoid_rig(
                 semantic_tag="legs.skirt",
                 joint=JointSpec(type="FIXED"),
                 proxy_geometry=ProxyGeometrySpec(
-                    kind="tapered_capsule",
+                    kind="sculpted_loft",
                     params={
-                        "length": thigh_len * 0.68,
-                        "radius_start": hip_half * 1.08,
-                        "radius_end": hip_half * 1.45,
-                        "direction": [0.0, -1.0, 0.0],
+                        "direction": [0.0, 1.0, 0.0],
+                        "sections": 24,
+                        "rings": [
+                            [-thigh_len * 0.68, hip_half * 1.62, hip_half * 1.18, -0.006 * h],
+                            [-thigh_len * 0.34, hip_half * 1.40, hip_half * 0.98, -0.003 * h],
+                            [0.015 * h, hip_half * 1.20, hip_half * 0.78, 0.0],
+                        ],
                     },
                 ),
                 mass_kg=0.3,
